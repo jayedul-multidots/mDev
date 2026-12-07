@@ -12,7 +12,7 @@ namespace Mdev\Gb\HelpfulPoll;
 /**
  * An answer to "Was this article helpful?".
  *
- * Keep the values in sync with blocks/helpful-poll/lib/vote-client.js.
+ * Keep the values in sync with blocks/helpful-poll/lib/vote-client.ts.
  *
  * @since 0.3.0
  */

@@ -15,7 +15,7 @@ namespace Mdev\Gb\PostGallery;
  * several galleries on one page independent.
  *
  * This powers the no-JavaScript fallback (a plain GET form and "Load more"
- * link) and shareable URLs. `blocks/post-gallery/lib/url-state.js` mirrors it.
+ * link) and shareable URLs. `blocks/post-gallery/lib/url-state.ts` mirrors it.
  *
  * @since 0.2.0
  */

@@ -35,7 +35,7 @@ Daily commands (`make help` lists everything):
 make up / make down       # start / stop
 make watch                # rebuild blocks on change
 make wp ARGS="plugin list"
-make check                # PHPCS, PHPStan, PHPUnit, ESLint, Stylelint, Vitest
+make check                # PHPCS, PHPStan, PHPUnit, ESLint, Stylelint, tsc, Vitest
 make provision            # re-run install/activation (idempotent)
 make image                # build the production image locally
 ```
@@ -109,16 +109,21 @@ is not in the image.
 
 ## Adding a block
 
-Create `wp-content/plugins/mdev-gb/blocks/<name>/block.json` (plus edit/save,
-`render.php` for dynamic blocks, styles). `npm run build` adds it to
-`build/blocks-manifest.php` and `BlockRegistrar` registers it. No PHP changes
-needed. See `blocks/callout` for the pattern.
+Create `wp-content/plugins/mdev-gb/blocks/<name>/block.json` (plus `index.ts`,
+`edit.tsx`/`save.tsx`, `render.php` for dynamic blocks, styles). `npm run build`
+adds it to `build/blocks-manifest.php` and `BlockRegistrar` registers it. No PHP
+changes needed. See `blocks/callout` for the pattern.
+
+Block code is TypeScript (strict), checked by `npm run typecheck` (part of
+`make check`); webpack only strips the types. `types/` declares what
+dependencies do not ship, such as `@wordpress/block-editor`'s API.
 
 ## CI/CD
 
 - **CI** (`.github/workflows/ci.yml`): every PR and push to `main` runs PHPCS
   (WordPress-Extra + Docs), PHPStan level 8, PHPUnit + Brain Monkey, ESLint,
-  Stylelint, Vitest, the block build, and a production image build.
+  Stylelint, the TypeScript check, Vitest, the block build, and a production
+  image build.
 - **Deploy** (`.github/workflows/deploy.yml`): pushing to `staging` or
   `production` runs CI, builds and pushes
   `ghcr.io/<owner>/<repo>:sha-<commit>`, then over SSH uploads

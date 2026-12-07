@@ -12,7 +12,7 @@ namespace Mdev\Gb\Blocks\Callout;
 /**
  * Validates and labels the `tone` attribute of `mdev-gb/callout`.
  *
- * Keep ALLOWED in sync with `blocks/callout/block.json` and `tones.js`.
+ * Keep ALLOWED in sync with `blocks/callout/block.json` and `tones.ts`.
  *
  * @since 0.1.0
  */

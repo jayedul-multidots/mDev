@@ -12,7 +12,7 @@ namespace Mdev\Gb\PostGallery;
 /**
  * Allowlisted sort orders, mapped to WP_Query `orderby` / `order`.
  *
- * Keep the values in sync with `blocks/post-gallery/lib/sort-options.js` and
+ * Keep the values in sync with `blocks/post-gallery/lib/sort-values.ts` and
  * the `defaultSort` enum in `blocks/post-gallery/block.json`.
  *
  * @since 0.2.0

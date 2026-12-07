@@ -9,7 +9,8 @@ Custom block editor blocks for the mdev site.
 == Description ==
 
 Blocks live in `blocks/<name>/` (block.json, edit/save, render.php, styles)
-and are compiled to `build/` by `npm run build`. Every block in the generated
+and are compiled to `build/` by `npm run build`. Block code is TypeScript
+(`.ts`/`.tsx`); `npm run typecheck` checks it. Every block in the generated
 `build/blocks-manifest.php` is registered automatically.
 
 Conventions: block names are `mdev-gb/<slug>` (lowercase), titles are

@@ -8,7 +8,10 @@
 # 1. Waits for the database.
 # 2. Installs WordPress on first run when WP_AUTO_INSTALL=true.
 # 3. Runs core database upgrades.
-# 4. Activates WP_THEME and WP_ACTIVATE_PLUGINS (space-separated or `all`).
+# 4. Activates WP_ACTIVATE_PLUGINS (space-separated or `all`).
+#
+# The theme is never activated here: the active theme is chosen in wp-admin
+# and a deploy must not switch it.
 #
 # Safe to re-run any number of times.
 
@@ -65,20 +68,6 @@ install_core() {
 	wp rewrite structure '/%postname%/'
 }
 
-activate_theme() {
-	local theme="${WP_THEME:-}"
-	[ -z "${theme}" ] && return 0
-
-	if ! wp theme is-installed "${theme}"; then
-		fail "Theme '${theme}' is not present in the image."
-	fi
-	if wp theme is-active "${theme}"; then
-		log "Theme '${theme}' already active."
-		return 0
-	fi
-	wp theme activate "${theme}"
-}
-
 activate_plugins() {
 	local plugins="${WP_ACTIVATE_PLUGINS:-}"
 	[ -z "${plugins}" ] && return 0
@@ -111,7 +100,6 @@ wp core update-db
 # WordPress caches each theme's pattern file list; a deploy that adds or
 # removes pattern files must clear it or the change is invisible.
 wp eval 'foreach ( wp_get_themes() as $theme ) { $theme->delete_pattern_cache(); }'
-activate_theme
 activate_plugins
 wp cache flush >/dev/null
 log "Done."

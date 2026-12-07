@@ -89,11 +89,12 @@ npm: ## Run npm for mdev-gb inside the container, e.g. make npm ARGS="run test:u
 check: lint test ## Run the full quality gate (PHP + JS)
 
 .PHONY: lint
-lint: ## PHPCS, PHPStan, ESLint, Stylelint
+lint: ## PHPCS, PHPStan, ESLint, Stylelint, TypeScript
 	$(TOOLS) composer phpcs
 	$(TOOLS) composer phpstan
 	$(NPM) run lint:js
 	$(NPM) run lint:css
+	$(NPM) run typecheck
 
 .PHONY: test
 test: ## PHPUnit and Vitest
