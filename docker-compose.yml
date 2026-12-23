@@ -100,6 +100,33 @@ services:
         aliases:
           - ${COMPOSE_PROJECT_NAME}-db
 
+  # Reachable from the project and from other containers on traenet as
+  # `<COMPOSE_PROJECT_NAME>-redis:6379`. traenet is shared with other projects,
+  # so a password is required.
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"]
+    environment:
+      # Lets redis-cli (healthcheck, `docker compose exec redis redis-cli`) authenticate.
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      # Host directory (relative to the project root unless absolute), like the DB's.
+      - ${REDIS_DATA_DIR:-./data/redis}:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      default:
+        aliases:
+          - ${COMPOSE_PROJECT_NAME}-redis
+      traenet:
+        # Unique alias so `redis` never collides with another project's Redis.
+        aliases:
+          - ${COMPOSE_PROJECT_NAME}-redis
+
 networks:
   traenet:
     external: true

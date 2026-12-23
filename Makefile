@@ -12,6 +12,16 @@ WP := $(COMPOSE) exec -u www-data $(XDEBUG_EXEC) wordpress wp
 # Host npm is much faster than a bind-mounted container on macOS; fall back to the container.
 NPM := $(shell command -v npm >/dev/null 2>&1 && echo "npm --prefix wp-content/plugins/mdev-gb" || echo "$(TOOLS) node npm")
 
+# Custom plugins. Each has its own composer.json (runtime autoloader in vendor/)
+# and tools/composer.json (PHPCS, PHPStan, PHPUnit); there is no root composer.json.
+PLUGINS := mdev-gb mdev-stock-market
+# Plugin whose unit tests `make test-debug` runs.
+PLUGIN ?= mdev-gb
+# Composer in a plugin folder, inside the running wordpress container (PHP 8.3,
+# like production), as the host user so generated files stay yours.
+# Usage: $(call plugin_composer,<plugin>) <composer arguments>
+plugin_composer = $(COMPOSE) exec -T -u "$(MDEV_UID):$(MDEV_GID)" -w /app/wp-content/plugins/$(1) wordpress composer
+
 export MDEV_UID := $(shell id -u)
 export MDEV_GID := $(shell id -g)
 
@@ -22,7 +32,7 @@ help: ## List available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 .PHONY: init
-init: .env network install build up provision ## First-time setup: deps, assets, containers, WordPress install
+init: .env network up install build provision ## First-time setup: containers, deps, assets, WordPress install
 	@echo "Ready: $$(grep '^WP_HOME=' .env | cut -d= -f2)/wp-admin"
 
 .env:
@@ -38,12 +48,12 @@ network: ## Create the external traenet network if missing
 install: composer-install npm-install ## Install Composer and npm dependencies
 
 .PHONY: composer-install
-composer-install: ## Composer install (third-party plugins + tooling)
-	$(TOOLS) composer install
+composer-install: ## Composer install in each plugin: autoloader + tools/ (needs make up)
+	@for p in $(PLUGINS); do echo "== $$p"; $(call plugin_composer,$$p) install --no-interaction --no-progress || exit 1; done
 
 .PHONY: composer-update
-composer-update: ## Composer update (refresh composer.lock)
-	$(TOOLS) composer update
+composer-update: ## Composer update in each plugin (refreshes tools/composer.lock)
+	@for p in $(PLUGINS); do echo "== $$p"; $(call plugin_composer,$$p) update --no-interaction --no-progress || exit 1; done
 
 .PHONY: npm-install
 npm-install: ## npm ci for mdev-gb
@@ -93,23 +103,25 @@ npm: ## Run npm for mdev-gb inside the container, e.g. make npm ARGS="run test:u
 check: lint test ## Run the full quality gate (PHP + JS)
 
 .PHONY: lint
-lint: ## PHPCS, PHPStan, ESLint, Stylelint, TypeScript
-	$(TOOLS) composer phpcs
-	$(TOOLS) composer phpstan
+lint: ## PHPCS and PHPStan per plugin (needs make up), ESLint, Stylelint, TypeScript
+	@for p in $(PLUGINS); do \
+		echo "== $$p: PHPCS"; $(call plugin_composer,$$p) phpcs || exit 1; \
+		echo "== $$p: PHPStan"; $(call plugin_composer,$$p) phpstan || exit 1; \
+	done
 	$(NPM) run lint:js
 	$(NPM) run lint:css
 	$(NPM) run typecheck
 
 .PHONY: test
-test: ## PHPUnit and Vitest
-	$(TOOLS) composer test
+test: ## PHPUnit per plugin (needs make up) and Vitest
+	@for p in $(PLUGINS); do echo "== $$p: PHPUnit"; $(call plugin_composer,$$p) test || exit 1; done
 	$(NPM) run test:unit
 
 .PHONY: test-integration
 test-integration: ## Integration tests: real WordPress on a separate <DB_NAME>_test database, e.g. make test-integration ARGS="--filter Render"
 	@$(COMPOSE) exec -T db sh -c 'mariadb -uroot -p"$$MARIADB_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS \`$${MARIADB_DATABASE}_test\`; GRANT ALL PRIVILEGES ON \`$${MARIADB_DATABASE}_test\`.* TO \`$$MARIADB_USER\`@\`%\`;"'
-	$(COMPOSE) exec -T -u www-data -e COMPOSER_HOME=/tmp/composer -w /app wordpress composer --working-dir=tests/integration install --no-interaction --no-progress --quiet
-	$(COMPOSE) exec -T -u www-data $(XDEBUG_EXEC) -w /app wordpress tests/integration/vendor/bin/phpunit -c phpunit.integration.xml.dist $(ARGS)
+	$(COMPOSE) exec -T -u www-data -e COMPOSER_HOME=/tmp/composer -w /app/wp-content/plugins/mdev-gb wordpress composer --working-dir=tools/integration install --no-interaction --no-progress --quiet
+	$(COMPOSE) exec -T -u www-data $(XDEBUG_EXEC) -w /app/wp-content/plugins/mdev-gb wordpress tools/integration/vendor/bin/phpunit -c phpunit.integration.xml.dist $(ARGS)
 
 .PHONY: xdebug-on
 xdebug-on: network ## Step-debug browser requests: restart wordpress with Xdebug on (until the next make up)
@@ -125,8 +137,8 @@ xdebug-core: ## Copy WordPress core from the container to .wp-core/, so the debu
 	$(COMPOSE) exec -T wordpress tar -C /var/www/html --exclude=./wp-content --exclude=./wp-config.php -cf - . | tar -C .wp-core -xf -
 
 .PHONY: test-debug
-test-debug: ## Unit tests under Xdebug (VS Code: "Xdebug: unit tests"), e.g. make test-debug ARGS="--filter GalleryQueryTest"
-	$(COMPOSE) exec -T -u "$(MDEV_UID):$(MDEV_GID)" $(XDEBUG_ENV) -w /app wordpress vendor/bin/phpunit $(ARGS)
+test-debug: ## Unit tests under Xdebug (VS Code: "Xdebug: unit tests"), e.g. make test-debug ARGS="--filter GalleryQueryTest" [PLUGIN=mdev-stock-market]
+	$(COMPOSE) exec -T -u "$(MDEV_UID):$(MDEV_GID)" $(XDEBUG_ENV) -w /app/wp-content/plugins/$(PLUGIN) wordpress tools/vendor/bin/phpunit $(ARGS)
 
 .PHONY: e2e
 e2e: ## Playwright e2e tests, headless, against WP_HOME from .env (host Node; first time: make e2e-install)

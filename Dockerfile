@@ -21,12 +21,11 @@ COPY wp-content/plugins/mdev-gb/ ./
 RUN npm run build
 
 # -----------------------------------------------------------------------------
-# Composer: third-party plugins (wpackagist) + mdev-gb autoloader.
+# Composer: mdev-gb runtime autoloader only (its dev tools in tools/ are never
+# installed in the image).
 # -----------------------------------------------------------------------------
 FROM composer:2 AS vendor
 WORKDIR /app
-COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts --no-autoloader
 COPY wp-content/plugins/mdev-gb/composer.json wp-content/plugins/mdev-gb/
 COPY wp-content/plugins/mdev-gb/src/ wp-content/plugins/mdev-gb/src/
 RUN composer dump-autoload --no-dev --classmap-authoritative --working-dir=wp-content/plugins/mdev-gb
@@ -54,7 +53,7 @@ RUN a2enmod ssl headers && a2ensite mdev-ssl && echo 'Listen 80' > /etc/apache2/
 
 # Bake core into the docroot so the upstream entrypoint never copies files at
 # start-up (which would also write into bind mounts). Bundled sample plugins
-# are dropped; plugins are managed through Composer.
+# are dropped; the image ships only the repository's custom plugins.
 RUN set -eux; \
 	rm -rf /usr/src/wordpress/wp-content/plugins/akismet /usr/src/wordpress/wp-content/plugins/hello.php; \
 	cp -a /usr/src/wordpress/. /var/www/html/; \
@@ -75,7 +74,7 @@ FROM node:${NODE_VERSION}-slim AS node
 # -----------------------------------------------------------------------------
 FROM base AS dev
 
-# Composer and Node/npm for running the quality toolchain and JS tests inside
+# Composer and Node/npm for each plugin's quality tools and JS tests inside
 # the container (the repository is mounted at /app by docker-compose.override.yml).
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
@@ -85,8 +84,7 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 ENV COMPOSER_HOME=/tmp/composer \
 	COMPOSER_ALLOW_SUPERUSER=1 \
 	npm_config_cache=/tmp/npm-cache \
-	npm_config_update_notifier=false \
-	MDEV_ROOT=/app
+	npm_config_update_notifier=false
 
 # Xdebug for step debugging, local only: never part of the production image.
 # Idle unless the container's XDEBUG_MODE is `debug` (see xdebug.ini and the

@@ -1,15 +1,17 @@
 # mdev
 
-Dockerized WordPress with versioned custom code, Composer-managed third-party
-plugins, and a GitHub Actions CI/CD pipeline that ships an immutable image.
+Dockerized WordPress with versioned custom code (self-contained plugins, each
+with its own Composer setup) and a GitHub Actions CI/CD pipeline that ships an
+immutable image.
 
 | Path | What | Versioned |
 |---|---|---|
 | `wp-content/plugins/mdev-gb` | Custom block plugin (PSR-4 PHP + `@wordpress/scripts` blocks) | yes |
+| `wp-content/plugins/mdev-stock-market` | Stock market blocks and the company post type (PSR-4 PHP + `@wordpress/scripts` blocks); not in the production image yet | yes |
 | `wp-content/themes/mdev-fse` | Full site editing block theme (templates, parts, patterns, dark style variation) | yes |
 | `wp-content/themes/mdev-block` | Lean editorial block theme (minimal template set, serif tokens) | yes |
-| `composer.json` | Third-party plugins (wpackagist) + quality tooling | yes |
-| other `wp-content/plugins/*` | Installed by Composer | no |
+| `<plugin>/composer.json`, `<plugin>/tools/composer.json` | Per plugin: runtime autoloader; dev tools (PHPCS, PHPStan, PHPUnit). There is no root `composer.json` | yes |
+| other `wp-content/plugins/*` | Third-party plugins, added by hand where needed; never in the image | no |
 | `Dockerfile` | `dev` and `production` targets | yes |
 | `docker-compose.yml` | Base stack (servers) | yes |
 | `docker-compose.override.yml` | Local bind mounts + tool containers | yes, never deployed |
@@ -21,7 +23,7 @@ Requires Docker and the Traefik stack on the external `traenet` network, with
 `mdev.test` in `/etc/hosts`.
 
 ```sh
-make init     # .env (with fresh salts), composer + npm install, build, up, install WP
+make init     # .env (with fresh salts), up, composer + npm install, build, install WP
 ```
 
 Then open http://mdev.test/wp-admin. phpMyAdmin is at http://localhost:8081
@@ -45,17 +47,28 @@ Inside the container, `wp` always runs as `www-data`, also from a root shell
 `--allow-root` is needed, and files WP-CLI writes stay writable by Apache. To
 run as root deliberately, pass `--allow-root`.
 
-The custom plugin and themes are bind-mounted, so edits are live. PHP tooling
-runs in a `composer:2` container; npm uses host Node (22.13 or newer) when
-available, otherwise a `node:22` container.
+The custom plugins and themes are bind-mounted, so edits are live. Composer
+runs inside the `wordpress` container (Composer 2, PHP 8.3 like production), so
+`make composer-install`, `make check` and `make test` need `make up` first. npm
+uses host Node (22.13 or newer) when available, otherwise a `node:22` container.
 
-The `wordpress` dev container also has Composer and Node/npm, so tests can run
-inside it:
+Each custom plugin is self-contained. Its `composer.json` builds the runtime
+autoloader (`vendor/`, the only Composer output WordPress loads), and
+`tools/composer.json` holds PHPCS, PHPStan and PHPUnit (`tools/vendor/`), kept
+apart so WordPress never loads them. `composer install` in a plugin folder
+installs both. The plugin's Composer scripts are `check` (all three), `phpcs`,
+`phpcs:fix`, `phpstan` and `test`:
+
+```sh
+docker compose exec -u "$(id -u):$(id -g)" -w /app/wp-content/plugins/mdev-stock-market wordpress composer check
+docker compose exec -u "$(id -u):$(id -g)" -w /app/wp-content/plugins/mdev-gb wordpress composer test -- --filter Tone
+```
+
+The `wordpress` dev container also has Node/npm:
 
 ```sh
 make npm ARGS=ci                 # once: Linux node_modules (kept in a Docker volume)
 make npm ARGS="run test:unit"    # Vitest
-docker compose exec -w /var/www/html/wp-content/plugins/mdev-gb wordpress composer test   # PHPUnit
 ```
 
 The container's `node_modules` lives in the `mdev_gb_node_modules` volume and
@@ -68,7 +81,8 @@ plugin in a real WordPress (the core test suite) inside the running
 rendering, unlike the unit tests, which mock WordPress. They use a separate
 `<DB_NAME>_test` database, which the suite wipes on every run. Their tooling
 (PHPUnit 9, which the WordPress test suite requires) is in
-`tests/integration/composer.json`. Not part of `make check` (needs `make up`).
+`wp-content/plugins/mdev-gb/tools/integration/composer.json`. Not part of
+`make check` (needs `make up`).
 
 ```sh
 make test-integration                          # creates the test database and installs tooling if needed
@@ -77,11 +91,10 @@ make test-integration ARGS="--filter Render"   # one test class or method
 
 Once `make test-integration` has run (test database and tooling in place), the
 suite can also be run directly with Composer inside the `wordpress` container
-(`make shell`), from the repository root (`/app`) or the plugin folder:
+(`make shell`), from the plugin folder:
 
 ```sh
-cd /app && composer test:integration [-- --filter Render]
-cd /app/wp-content/plugins/mdev-gb && MDEV_ROOT=/app composer test:integration
+cd /app/wp-content/plugins/mdev-gb && composer test:integration [-- --filter Render]
 ```
 
 End-to-end tests (Playwright, `wp-content/plugins/mdev-gb/tests/e2e/`) run on
@@ -111,7 +124,7 @@ the container sees the repository under two paths. WordPress loads
 | Browser requests, REST/AJAX from the editor | `make xdebug-on`, then a browser trigger (below) | Xdebug: WordPress |
 | WP-CLI | `make wp XDEBUG=1 ARGS="post list"` | Xdebug: WordPress |
 | Integration tests | `make test-integration XDEBUG=1 ARGS="--filter Render"` | Xdebug: WordPress |
-| Unit tests | `make test-debug ARGS="--filter GalleryQueryTest"` | Xdebug: unit tests |
+| Unit tests | `make test-debug ARGS="--filter GalleryQueryTest"` (other plugin: add `PLUGIN=mdev-stock-market`) | Xdebug: unit tests |
 
 1. In VS Code, start the configuration (Run and Debug) and set a breakpoint.
 2. For browser requests: run `make xdebug-on`, then start a session with the
@@ -139,19 +152,16 @@ port 9003) and look for `Could not connect to debugging client` in
 
 ## Third-party plugins
 
-Add them to `composer.json`, then refresh the lock:
-
-```sh
-make composer-update                                   # after editing composer.json
-# e.g. "wpackagist-plugin/wp-mail-smtp": "^4.0" in "require"
-```
-
-- `require` → baked into the production image on every deploy.
-- `require-dev` → local only (e.g. Query Monitor).
+The repository neither installs nor ships third-party plugins: the production
+image holds only the custom plugins and themes. Locally, plugins you add to
+`wp-content/plugins/` stay there and are never versioned. On a server, plugins
+added to the host `wp-content` folder survive deploys (see
+`scripts/sync-wp-content.sh`), but WordPress cannot install them itself there
+(`DISALLOW_FILE_MODS` is on).
 
 Activation is controlled per environment by `WP_ACTIVATE_PLUGINS` in `.env`
-(space-separated slugs, or `all`). Provisioning fails loudly if a listed plugin
-is not in the image.
+(space-separated slugs, or `all`). Listed plugins that are not installed are
+skipped.
 
 ## Adding a block
 
@@ -166,8 +176,9 @@ dependencies do not ship, such as `@wordpress/block-editor`'s API.
 
 ## CI/CD
 
-- **CI** (`.github/workflows/ci.yml`): every PR and push to `main` runs PHPCS
-  (WordPress-Extra + Docs), PHPStan level 8, PHPUnit + Brain Monkey, ESLint,
+- **CI** (`.github/workflows/ci.yml`): every PR and push to `main` runs, for
+  each plugin, PHPCS (WordPress-Extra + Docs), PHPStan level 8 and PHPUnit +
+  Brain Monkey; then ESLint,
   Stylelint, the TypeScript check, Vitest, the block build, and a production
   image build.
 - **Deploy** (`.github/workflows/deploy.yml`): pushing to `staging` or
@@ -262,7 +273,11 @@ rolled back, so back them up separately.
   `./data/mariadb` under the project root). It is git-ignored and excluded from
   the image build context. Deleting it deletes the database.
 - The DB is reachable only on the project's private network, under the alias
-  `<COMPOSE_PROJECT_NAME>-db`. Only WordPress joins `traenet`.
+  `<COMPOSE_PROJECT_NAME>-db`.
+- Redis (`redis` service) is reachable on the project network and on `traenet`
+  as `<COMPOSE_PROJECT_NAME>-redis:6379`, password `REDIS_PASSWORD` (required).
+  Its snapshots live in `REDIS_DATA_DIR` (default `./data/redis`, git-ignored).
+- Only WordPress and Redis join `traenet`.
 
 ## Standards
 

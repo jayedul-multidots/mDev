@@ -17,16 +17,14 @@
 *.pem
 
 # Tooling
-/vendor/
 # WordPress core copied out of the container for the debugger (make xdebug-core).
 /.wp-core/
-/tests/integration/vendor/
 node_modules/
 .phpunit.cache/
 .phpcs.cache
 
 # WordPress content: only custom code is versioned.
-# Third-party plugins are installed by Composer (composer.json).
+# Other plugins (third-party, premium) live only where they are installed.
 /wp-content/*
 !/wp-content/plugins/
 !/wp-content/themes/
@@ -41,7 +39,10 @@ node_modules/
 # Build artefacts
 /wp-content/plugins/mdev-gb/build/
 /wp-content/plugins/mdev-gb/vendor/
+/wp-content/plugins/mdev-gb/tools/vendor/
+/wp-content/plugins/mdev-gb/tools/integration/vendor/
 /wp-content/plugins/mdev-gb/tests/e2e/artifacts/
 /wp-content/plugins/mdev-stock-market/build/
 /wp-content/plugins/mdev-stock-market/vendor/
+/wp-content/plugins/mdev-stock-market/tools/vendor/
 /wp-content/plugins/mdev-stock-market/tests/e2e/artifacts/

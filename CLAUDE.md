@@ -1,9 +1,12 @@
 # mdev
 
-Dockerized WordPress site. Custom code: plugin `wp-content/plugins/mdev-gb`,
-block themes `wp-content/themes/mdev-block` and `wp-content/themes/mdev-fse`.
-Third-party plugins are Composer (wpackagist) dependencies in the root
-`composer.json` and are never committed. See README.md for workflows.
+Dockerized WordPress site. Custom code: plugins `wp-content/plugins/mdev-gb`
+and `wp-content/plugins/mdev-stock-market`, block themes
+`wp-content/themes/mdev-block` and `wp-content/themes/mdev-fse`. There is no
+root `composer.json`: each plugin has its own `composer.json` (runtime
+autoloader, the only Composer output WordPress loads) and `tools/composer.json`
+(PHPCS, PHPStan, PHPUnit). Third-party plugins are not managed by the
+repository and are never committed. See README.md for workflows.
 
 - Host has no working PHP/Composer: use `make` targets (they run in containers).
 - Environment-specific values go in `.env` only (template: `.env.example`).

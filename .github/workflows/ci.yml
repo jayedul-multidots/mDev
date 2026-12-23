@@ -15,8 +15,16 @@ concurrency:
 
 jobs:
   php:
-    name: PHP (PHPCS, PHPStan, PHPUnit)
+    name: PHP ${{ matrix.plugin }} (PHPCS, PHPStan, PHPUnit)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each plugin has its own composer.json and tools/composer.json.
+        plugin: [mdev-gb, mdev-stock-market]
+    defaults:
+      run:
+        working-directory: wp-content/plugins/${{ matrix.plugin }}
     steps:
       - uses: actions/checkout@v4
 
@@ -30,9 +38,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/composer
-          key: composer-${{ hashFiles('composer.lock') }}
-          restore-keys: composer-
+          key: composer-${{ matrix.plugin }}-${{ hashFiles(format('wp-content/plugins/{0}/tools/composer.lock', matrix.plugin)) }}
+          restore-keys: composer-${{ matrix.plugin }}-
 
+      # Installs the plugin autoloader, then tools/ (post-install-cmd).
       - run: composer install --prefer-dist --no-progress --no-interaction
       - run: composer phpcs
       - run: composer phpstan

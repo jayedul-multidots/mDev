@@ -5,4 +5,4 @@ alwaysApply: true
 
 Follow all rules in the repository's AGENTS.md file. They are non-negotiable and override task-specific instructions where they conflict. Read AGENTS.md before generating any code in this repository.
 
-Before declaring any coding task complete, run `composer phpcs`, `composer phpstan`, and `composer test`, and fix all failures.
+Before declaring any coding task complete, run `make check` (it runs `composer phpcs`, `composer phpstan` and `composer test` in each plugin folder, plus the JS checks), and fix all failures.

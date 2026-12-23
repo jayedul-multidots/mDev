@@ -96,7 +96,7 @@ else
 fi
 
 log "Pulling ${IMAGE}..."
-compose pull wordpress db
+compose pull wordpress db redis
 
 # --- wp-content on the host ------------------------------------------------------
 # Value of KEY in .env (last one wins, surrounding quotes removed), or DEFAULT.

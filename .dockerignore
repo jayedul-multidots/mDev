@@ -13,13 +13,13 @@ ssl
 **/node_modules
 **/vendor
 **/build
-.phpunit.cache
-.phpcs.cache
+**/.phpunit.cache
+**/.phpcs.cache
 docker-compose*.yml
 Makefile
 README.md
-tests
 wp-content/plugins/*/tests
+wp-content/plugins/*/tools
 
 # wp-content: send only what the Dockerfile copies (it can hold GBs locally).
 wp-content/*
