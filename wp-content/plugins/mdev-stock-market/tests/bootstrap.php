@@ -26,3 +26,4 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once __DIR__ . '/stubs/wordpress-classes.php';
+require_once __DIR__ . '/Support/InMemoryCompanyStore.php';

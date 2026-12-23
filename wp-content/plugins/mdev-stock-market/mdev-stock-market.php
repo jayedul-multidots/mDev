@@ -2,7 +2,7 @@
 /**
  * Plugin Name: mDev Stock Market
  * Description: A block to demonstrate system development skill by displaying and managing stock market data.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Author: mDev JK
  * Text Domain: mdev-stock-market
  *
@@ -22,6 +22,11 @@ declare( strict_types=1 );
 
 namespace MDSM;
 
+use MDSM\Companies\CompanyImporter;
+use MDSM\Companies\CompanyMeta;
+use MDSM\Companies\CompanyRepository;
+use MDSM\Rest\CompanySyncController;
+use MDSM\Rest\FeedAuthenticator;
 use MDSM\Setup\CompanyPostType;
 
 defined( 'ABSPATH' ) || exit;
@@ -54,6 +59,16 @@ $mdsm_company_post_type = new CompanyPostType();
 add_action( 'init', [ $mdsm_company_post_type, 'register' ] );
 register_activation_hook( __FILE__, [ $mdsm_company_post_type, 'activate' ] );
 register_deactivation_hook( __FILE__, [ $mdsm_company_post_type, 'deactivate' ] );
+
+// Company data synced by the stock feed service (services/stock-feed).
+add_action( 'init', [ new CompanyMeta(), 'register' ] );
+
+$mdsm_company_sync = new CompanySyncController(
+	FeedAuthenticator::from_config(),
+	new CompanyImporter( new CompanyRepository() ),
+	static fn (): int => time()
+);
+add_action( 'rest_api_init', [ $mdsm_company_sync, 'register_routes' ] );
 
 add_action(
 	'init',

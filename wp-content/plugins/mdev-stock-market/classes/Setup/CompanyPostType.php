@@ -94,8 +94,9 @@ final class CompanyPostType {
 			// Block editor and REST access (needed by the blocks to query companies).
 			'show_in_rest'        => true,
 			'menu_icon'           => 'dashicons-building',
-			// Company title and description.
-			'supports'            => [ 'title', 'editor' ],
+			// Company title and description; custom-fields exposes the synced
+			// meta (MDSM\Companies\CompanyMeta) in the REST API.
+			'supports'            => [ 'title', 'editor', 'custom-fields' ],
 		];
 	}
 

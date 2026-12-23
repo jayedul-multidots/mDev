@@ -64,10 +64,11 @@ final class CompanyPostTypeTest extends TestCase {
 	}
 
 	/**
-	 * A company holds a title and a description (the post content) only.
+	 * A company holds a title, a description (the post content) and custom
+	 * fields, so its synced meta shows in the REST API.
 	 */
-	public function test_supports_title_and_description(): void {
-		self::assertSame( [ 'title', 'editor' ], $this->registered_args()['supports'] );
+	public function test_supports_title_description_and_custom_fields(): void {
+		self::assertSame( [ 'title', 'editor', 'custom-fields' ], $this->registered_args()['supports'] );
 	}
 
 	/**
