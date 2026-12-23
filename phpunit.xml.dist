@@ -12,10 +12,14 @@
         <testsuite name="mdev-gb">
             <directory>wp-content/plugins/mdev-gb/tests/unit</directory>
         </testsuite>
+        <testsuite name="mdev-stock-market">
+            <directory>wp-content/plugins/mdev-stock-market/tests/unit</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
             <directory suffix=".php">wp-content/plugins/mdev-gb/src</directory>
+            <directory suffix=".php">wp-content/plugins/mdev-stock-market/classes</directory>
         </include>
     </source>
 </phpunit>

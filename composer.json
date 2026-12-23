@@ -33,7 +33,8 @@
         "psr-4": {
             "Mdev\\Gb\\": "wp-content/plugins/mdev-gb/src/",
             "Mdev\\Gb\\Tests\\": "wp-content/plugins/mdev-gb/tests/",
-            "Mdev\\Gb\\Tests\\Unit\\": "wp-content/plugins/mdev-gb/tests/unit/"
+            "Mdev\\Gb\\Tests\\Unit\\": "wp-content/plugins/mdev-gb/tests/unit/",
+            "MDSM\\": "wp-content/plugins/mdev-stock-market/classes/"
         }
     },
     "extra": {
@@ -48,10 +49,12 @@
     },
     "scripts": {
         "post-install-cmd": [
-            "@composer --working-dir=wp-content/plugins/mdev-gb dump-autoload"
+            "@composer --working-dir=wp-content/plugins/mdev-gb dump-autoload",
+            "@composer --working-dir=wp-content/plugins/mdev-stock-market dump-autoload"
         ],
         "post-update-cmd": [
-            "@composer --working-dir=wp-content/plugins/mdev-gb dump-autoload"
+            "@composer --working-dir=wp-content/plugins/mdev-gb dump-autoload",
+            "@composer --working-dir=wp-content/plugins/mdev-stock-market dump-autoload"
         ],
         "phpcs": "phpcs",
         "phpcs:fix": "phpcbf",
