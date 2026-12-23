@@ -12,8 +12,9 @@ WP := $(COMPOSE) exec -u www-data $(XDEBUG_EXEC) wordpress wp
 # Host npm is much faster than a bind-mounted container on macOS; fall back to the container.
 NPM := $(shell command -v npm >/dev/null 2>&1 && echo "npm --prefix wp-content/plugins/mdev-gb" || echo "$(TOOLS) node npm")
 
-# Custom plugins. Each has its own composer.json (runtime autoloader in vendor/)
-# and tools/composer.json (PHPCS, PHPStan, PHPUnit); there is no root composer.json.
+# Custom plugins. Each has a single composer.json: its runtime autoloader, plus
+# PHPCS, PHPStan and PHPUnit in require-dev (all in the plugin's vendor/).
+# There is no root composer.json.
 PLUGINS := mdev-gb mdev-stock-market
 # Plugin whose unit tests `make test-debug` runs.
 PLUGIN ?= mdev-gb
@@ -48,11 +49,11 @@ network: ## Create the external traenet network if missing
 install: composer-install npm-install ## Install Composer and npm dependencies
 
 .PHONY: composer-install
-composer-install: ## Composer install in each plugin: autoloader + tools/ (needs make up)
+composer-install: ## Composer install in each plugin: autoloader + dev tools (needs make up)
 	@for p in $(PLUGINS); do echo "== $$p"; $(call plugin_composer,$$p) install --no-interaction --no-progress || exit 1; done
 
 .PHONY: composer-update
-composer-update: ## Composer update in each plugin (refreshes tools/composer.lock)
+composer-update: ## Composer update in each plugin (refreshes its composer.lock)
 	@for p in $(PLUGINS); do echo "== $$p"; $(call plugin_composer,$$p) update --no-interaction --no-progress || exit 1; done
 
 .PHONY: npm-install
@@ -120,8 +121,9 @@ test: ## PHPUnit per plugin (needs make up) and Vitest
 .PHONY: test-integration
 test-integration: ## Integration tests: real WordPress on a separate <DB_NAME>_test database, e.g. make test-integration ARGS="--filter Render"
 	@$(COMPOSE) exec -T db sh -c 'mariadb -uroot -p"$$MARIADB_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS \`$${MARIADB_DATABASE}_test\`; GRANT ALL PRIVILEGES ON \`$${MARIADB_DATABASE}_test\`.* TO \`$$MARIADB_USER\`@\`%\`;"'
-	$(COMPOSE) exec -T -u www-data -e COMPOSER_HOME=/tmp/composer -w /app/wp-content/plugins/mdev-gb wordpress composer --working-dir=tools/integration install --no-interaction --no-progress --quiet
-	$(COMPOSE) exec -T -u www-data $(XDEBUG_EXEC) -w /app/wp-content/plugins/mdev-gb wordpress tools/integration/vendor/bin/phpunit -c phpunit.integration.xml.dist $(ARGS)
+	@# From WordPress's own path to the plugin (not /app): WordPress loads the plugin, and so
+	@# its vendor/autoload.php, from there, and the same file reached by two paths loads twice.
+	$(COMPOSE) exec -T -u www-data $(XDEBUG_EXEC) -w /var/www/html/wp-content/plugins/mdev-gb wordpress vendor/bin/phpunit -c phpunit.integration.xml.dist $(ARGS)
 
 .PHONY: xdebug-on
 xdebug-on: network ## Step-debug browser requests: restart wordpress with Xdebug on (until the next make up)
@@ -138,7 +140,7 @@ xdebug-core: ## Copy WordPress core from the container to .wp-core/, so the debu
 
 .PHONY: test-debug
 test-debug: ## Unit tests under Xdebug (VS Code: "Xdebug: unit tests"), e.g. make test-debug ARGS="--filter GalleryQueryTest" [PLUGIN=mdev-stock-market]
-	$(COMPOSE) exec -T -u "$(MDEV_UID):$(MDEV_GID)" $(XDEBUG_ENV) -w /app/wp-content/plugins/$(PLUGIN) wordpress tools/vendor/bin/phpunit $(ARGS)
+	$(COMPOSE) exec -T -u "$(MDEV_UID):$(MDEV_GID)" $(XDEBUG_ENV) -w /app/wp-content/plugins/$(PLUGIN) wordpress vendor/bin/phpunit $(ARGS)
 
 .PHONY: e2e
 e2e: ## Playwright e2e tests, headless, against WP_HOME from .env (host Node; first time: make e2e-install)

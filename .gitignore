@@ -19,9 +19,9 @@
 # Tooling
 # WordPress core copied out of the container for the debugger (make xdebug-core).
 /.wp-core/
+# Safety net for npm packages anywhere; each plugin's own .gitignore also lists
+# its generated files (build/, vendor/, node_modules/, test caches).
 node_modules/
-.phpunit.cache/
-.phpcs.cache
 
 # WordPress content: only custom code is versioned.
 # Other plugins (third-party, premium) live only where they are installed.
@@ -35,14 +35,3 @@ node_modules/
 !/wp-content/themes/mdev-block/
 !/wp-content/themes/mdev-fse/
 !/wp-content/themes/vaultrix/
-
-# Build artefacts
-/wp-content/plugins/mdev-gb/build/
-/wp-content/plugins/mdev-gb/vendor/
-/wp-content/plugins/mdev-gb/tools/vendor/
-/wp-content/plugins/mdev-gb/tools/integration/vendor/
-/wp-content/plugins/mdev-gb/tests/e2e/artifacts/
-/wp-content/plugins/mdev-stock-market/build/
-/wp-content/plugins/mdev-stock-market/vendor/
-/wp-content/plugins/mdev-stock-market/tools/vendor/
-/wp-content/plugins/mdev-stock-market/tests/e2e/artifacts/

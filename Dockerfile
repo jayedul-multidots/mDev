@@ -21,8 +21,8 @@ COPY wp-content/plugins/mdev-gb/ ./
 RUN npm run build
 
 # -----------------------------------------------------------------------------
-# Composer: mdev-gb runtime autoloader only (its dev tools in tools/ are never
-# installed in the image).
+# Composer: mdev-gb runtime autoloader only (--no-dev: its dev tools in
+# require-dev are never installed in the image).
 # -----------------------------------------------------------------------------
 FROM composer:2 AS vendor
 WORKDIR /app

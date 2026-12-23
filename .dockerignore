@@ -19,7 +19,6 @@ docker-compose*.yml
 Makefile
 README.md
 wp-content/plugins/*/tests
-wp-content/plugins/*/tools
 
 # wp-content: send only what the Dockerfile copies (it can hold GBs locally).
 wp-content/*

@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Each plugin has its own composer.json and tools/composer.json.
+        # Each plugin has a single composer.json (runtime autoloader + dev tools).
         plugin: [mdev-gb, mdev-stock-market]
     defaults:
       run:
@@ -38,10 +38,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/composer
-          key: composer-${{ matrix.plugin }}-${{ hashFiles(format('wp-content/plugins/{0}/tools/composer.lock', matrix.plugin)) }}
+          key: composer-${{ matrix.plugin }}-${{ hashFiles(format('wp-content/plugins/{0}/composer.lock', matrix.plugin)) }}
           restore-keys: composer-${{ matrix.plugin }}-
 
-      # Installs the plugin autoloader, then tools/ (post-install-cmd).
+      # Installs the plugin autoloader and its dev tools (require-dev).
       - run: composer install --prefer-dist --no-progress --no-interaction
       - run: composer phpcs
       - run: composer phpstan

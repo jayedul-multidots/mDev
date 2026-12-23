@@ -10,7 +10,7 @@ immutable image.
 | `wp-content/plugins/mdev-stock-market` | Stock market blocks and the company post type (PSR-4 PHP + `@wordpress/scripts` blocks); not in the production image yet | yes |
 | `wp-content/themes/mdev-fse` | Full site editing block theme (templates, parts, patterns, dark style variation) | yes |
 | `wp-content/themes/mdev-block` | Lean editorial block theme (minimal template set, serif tokens) | yes |
-| `<plugin>/composer.json`, `<plugin>/tools/composer.json` | Per plugin: runtime autoloader; dev tools (PHPCS, PHPStan, PHPUnit). There is no root `composer.json` | yes |
+| `<plugin>/composer.json` | One per plugin (never per block): runtime autoloader, plus dev tools (PHPCS, PHPStan, PHPUnit) in `require-dev`. There is no root `composer.json` | yes |
 | other `wp-content/plugins/*` | Third-party plugins, added by hand where needed; never in the image | no |
 | `Dockerfile` | `dev` and `production` targets | yes |
 | `docker-compose.yml` | Base stack (servers) | yes |
@@ -52,12 +52,16 @@ runs inside the `wordpress` container (Composer 2, PHP 8.3 like production), so
 `make composer-install`, `make check` and `make test` need `make up` first. npm
 uses host Node (22.13 or newer) when available, otherwise a `node:22` container.
 
-Each custom plugin is self-contained. Its `composer.json` builds the runtime
-autoloader (`vendor/`, the only Composer output WordPress loads), and
-`tools/composer.json` holds PHPCS, PHPStan and PHPUnit (`tools/vendor/`), kept
-apart so WordPress never loads them. `composer install` in a plugin folder
-installs both. The plugin's Composer scripts are `check` (all three), `phpcs`,
-`phpcs:fix`, `phpstan` and `test`:
+Each custom plugin is self-contained, with a single `composer.json` (blocks
+never get their own): `autoload` builds the plugin's autoloader and
+`require-dev` holds PHPCS, PHPStan and PHPUnit, all in the plugin's `vendor/`.
+`composer install` in a plugin folder installs both. Locally, WordPress loads
+that same `vendor/autoload.php`, so the dev packages are registered there too
+(lazily; nothing runs). Production builds the autoloader with `--no-dev`, so
+the image has no dev packages. mdev-gb runs PHPUnit 9, because its integration
+tests need it (see below); mdev-stock-market runs PHPUnit 10. The plugin's
+Composer scripts are `check` (all three), `phpcs`, `phpcs:fix`, `phpstan` and
+`test`:
 
 ```sh
 docker compose exec -u "$(id -u):$(id -g)" -w /app/wp-content/plugins/mdev-stock-market wordpress composer check
@@ -80,21 +84,24 @@ plugin in a real WordPress (the core test suite) inside the running
 `wordpress` container: real database, `WP_Query`, REST server and block
 rendering, unlike the unit tests, which mock WordPress. They use a separate
 `<DB_NAME>_test` database, which the suite wipes on every run. Their tooling
-(PHPUnit 9, which the WordPress test suite requires) is in
-`wp-content/plugins/mdev-gb/tools/integration/composer.json`. Not part of
-`make check` (needs `make up`).
+(PHPUnit 9, which the WordPress test suite requires, and wp-phpunit) is in
+mdev-gb's `composer.json` with the unit test tools, which is why mdev-gb's unit
+tests use PHPUnit 9 too. Not part of `make check` (needs `make up`).
 
 ```sh
-make test-integration                          # creates the test database and installs tooling if needed
+make test-integration                          # creates the test database if needed
 make test-integration ARGS="--filter Render"   # one test class or method
 ```
 
-Once `make test-integration` has run (test database and tooling in place), the
-suite can also be run directly with Composer inside the `wordpress` container
-(`make shell`), from the plugin folder:
+Once `make test-integration` has created the test database, the suite can
+also be run directly with Composer inside the `wordpress` container
+(`make shell`). Run it from WordPress's path to the plugin, not from `/app`:
+the plugin and its `vendor/autoload.php` are loaded from there, and the same
+file reached by two paths would load twice (the bootstrap stops with a message
+if you try):
 
 ```sh
-cd /app/wp-content/plugins/mdev-gb && composer test:integration [-- --filter Render]
+cd /var/www/html/wp-content/plugins/mdev-gb && composer test:integration [-- --filter Render]
 ```
 
 End-to-end tests (Playwright, `wp-content/plugins/mdev-gb/tests/e2e/`) run on
@@ -142,9 +149,8 @@ To step into WordPress core, run `make xdebug-core` once, and again after a
 WordPress upgrade. It copies core from the container into `.wp-core/`
 (git-ignored), which "Xdebug: WordPress" maps to `/var/www/html`.
 
-Integration tests load the plugin through WordPress (`/var/www/html`) but the
-test classes from `/app`. Breakpoints in plugin code fire, breakpoints in
-the test files do not.
+Integration tests run entirely from WordPress's path (`/var/www/html`), so
+breakpoints fire in both plugin code and test files.
 
 If nothing stops, check that the configuration is running (VS Code listens on
 port 9003) and look for `Could not connect to debugging client` in
