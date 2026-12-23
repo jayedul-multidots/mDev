@@ -8,6 +8,12 @@ services:
   wordpress:
     build:
       target: dev
+    environment:
+      # Xdebug (dev image only): off | debug. `make xdebug-on` / `xdebug-off`.
+      XDEBUG_MODE: ${XDEBUG_MODE:-off}
+    extra_hosts:
+      # Where Xdebug reaches the IDE. Built in on Docker Desktop; needed on Linux.
+      - "host.docker.internal:host-gateway"
     volumes:
       # The entire wp-content from the repository (plugins, themes, mu-plugins,
       # uploads, caches, ...), so anything added locally is live. Same target

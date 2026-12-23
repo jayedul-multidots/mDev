@@ -6,7 +6,8 @@
 # OS / editors
 .DS_Store
 .idea/
-.vscode/
+.vscode/*
+!.vscode/launch.json
 *.log
 
 # Runtime data (database files) and TLS certificates/keys
@@ -17,6 +18,8 @@
 
 # Tooling
 /vendor/
+# WordPress core copied out of the container for the debugger (make xdebug-core).
+/.wp-core/
 /tests/integration/vendor/
 node_modules/
 .phpunit.cache/

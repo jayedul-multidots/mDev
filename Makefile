@@ -4,7 +4,11 @@
 SHELL := /bin/bash
 COMPOSE := docker compose
 TOOLS := $(COMPOSE) --profile tools run --rm
-WP := $(COMPOSE) exec -u www-data wordpress wp
+# XDEBUG=1 step-debugs the PHP that `make wp`, `make shell` and
+# `make test-integration` run in the wordpress container (README: Step debugging).
+XDEBUG_ENV := -e XDEBUG_MODE=debug -e XDEBUG_SESSION=1
+XDEBUG_EXEC := $(if $(filter 1,$(XDEBUG)),$(XDEBUG_ENV))
+WP := $(COMPOSE) exec -u www-data $(XDEBUG_EXEC) wordpress wp
 # Host npm is much faster than a bind-mounted container on macOS; fall back to the container.
 NPM := $(shell command -v npm >/dev/null 2>&1 && echo "npm --prefix wp-content/plugins/mdev-gb" || echo "$(TOOLS) node npm")
 
@@ -74,8 +78,8 @@ debug-log: ## Follow the WordPress debug log (PHP notices, warnings, errors)
 	$(COMPOSE) exec wordpress tail -n 50 -f /tmp/wp-debug.log
 
 .PHONY: shell
-shell: ## Shell in the wordpress container (www-data)
-	$(COMPOSE) exec -u www-data wordpress bash
+shell: ## Shell in the wordpress container (www-data); XDEBUG=1 debugs every PHP command in it
+	$(COMPOSE) exec -u www-data $(XDEBUG_EXEC) wordpress bash
 
 .PHONY: wp
 wp: ## Run WP-CLI, e.g. make wp ARGS="plugin list"
@@ -105,7 +109,24 @@ test: ## PHPUnit and Vitest
 test-integration: ## Integration tests: real WordPress on a separate <DB_NAME>_test database, e.g. make test-integration ARGS="--filter Render"
 	@$(COMPOSE) exec -T db sh -c 'mariadb -uroot -p"$$MARIADB_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS \`$${MARIADB_DATABASE}_test\`; GRANT ALL PRIVILEGES ON \`$${MARIADB_DATABASE}_test\`.* TO \`$$MARIADB_USER\`@\`%\`;"'
 	$(COMPOSE) exec -T -u www-data -e COMPOSER_HOME=/tmp/composer -w /app wordpress composer --working-dir=tests/integration install --no-interaction --no-progress --quiet
-	$(COMPOSE) exec -T -u www-data -w /app wordpress tests/integration/vendor/bin/phpunit -c phpunit.integration.xml.dist $(ARGS)
+	$(COMPOSE) exec -T -u www-data $(XDEBUG_EXEC) -w /app wordpress tests/integration/vendor/bin/phpunit -c phpunit.integration.xml.dist $(ARGS)
+
+.PHONY: xdebug-on
+xdebug-on: network ## Step-debug browser requests: restart wordpress with Xdebug on (until the next make up)
+	XDEBUG_MODE=debug $(COMPOSE) up -d --build --wait wordpress
+
+.PHONY: xdebug-off
+xdebug-off: network ## Restart wordpress with Xdebug off
+	XDEBUG_MODE=off $(COMPOSE) up -d --build --wait wordpress
+
+.PHONY: xdebug-core
+xdebug-core: ## Copy WordPress core from the container to .wp-core/, so the debugger can step into it
+	rm -rf .wp-core && mkdir .wp-core
+	$(COMPOSE) exec -T wordpress tar -C /var/www/html --exclude=./wp-content --exclude=./wp-config.php -cf - . | tar -C .wp-core -xf -
+
+.PHONY: test-debug
+test-debug: ## Unit tests under Xdebug (VS Code: "Xdebug: unit tests"), e.g. make test-debug ARGS="--filter GalleryQueryTest"
+	$(COMPOSE) exec -T -u "$(MDEV_UID):$(MDEV_GID)" $(XDEBUG_ENV) -w /app wordpress vendor/bin/phpunit $(ARGS)
 
 .PHONY: e2e
 e2e: ## Playwright e2e tests, headless, against WP_HOME from .env (host Node; first time: make e2e-install)

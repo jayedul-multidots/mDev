@@ -91,6 +91,47 @@ make e2e-gui                     # run them in a visible browser window
 make e2e-ui                      # Playwright UI mode: pick, run and debug tests
 ```
 
+### Step debugging (Xdebug)
+
+Xdebug is in the `dev` image only (the production image never has it) and is
+off until you switch it on. Debugging starts only when a request or command
+asks for it. In VS Code, install the **PHP Debug** extension
+(`xdebug.php-debug`). `.vscode/launch.json` has two configurations, because
+the container sees the repository under two paths. WordPress loads
+`wp-content` from `/var/www/html`, while the unit tests load everything from
+`/app`. A breakpoint only fires for the path it was set for.
+
+| What you debug | Command | VS Code configuration |
+|---|---|---|
+| Browser requests, REST/AJAX from the editor | `make xdebug-on`, then a browser trigger (below) | Xdebug: WordPress |
+| WP-CLI | `make wp XDEBUG=1 ARGS="post list"` | Xdebug: WordPress |
+| Integration tests | `make test-integration XDEBUG=1 ARGS="--filter Render"` | Xdebug: WordPress |
+| Unit tests | `make test-debug ARGS="--filter GalleryQueryTest"` | Xdebug: unit tests |
+
+1. In VS Code, start the configuration (Run and Debug) and set a breakpoint.
+2. For browser requests: run `make xdebug-on`, then start a session with the
+   "Xdebug helper" browser extension, or open any page with
+   `?XDEBUG_SESSION_START=1` (sets a cookie; `?XDEBUG_SESSION_STOP=1` clears
+   it). The block editor's REST requests carry the cookie too.
+3. Run `make xdebug-off` when you are done. Debug mode slows every request.
+   `make up` also turns it off, unless `.env` sets `XDEBUG_MODE=debug`.
+
+Command-line runs need no restart: `XDEBUG=1` sets `XDEBUG_MODE=debug` and
+`XDEBUG_SESSION=1` for that one command (`make shell XDEBUG=1` for a whole
+shell).
+
+To step into WordPress core, run `make xdebug-core` once, and again after a
+WordPress upgrade. It copies core from the container into `.wp-core/`
+(git-ignored), which "Xdebug: WordPress" maps to `/var/www/html`.
+
+Integration tests load the plugin through WordPress (`/var/www/html`) but the
+test classes from `/app`. Breakpoints in plugin code fire, breakpoints in
+the test files do not.
+
+If nothing stops, check that the configuration is running (VS Code listens on
+port 9003) and look for `Could not connect to debugging client` in
+`make logs` (browser) or the command output (CLI).
+
 ## Third-party plugins
 
 Add them to `composer.json`, then refresh the lock:

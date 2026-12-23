@@ -4,6 +4,8 @@ ssl
 *.key
 *.pem
 .github
+.vscode
+.wp-core
 .env
 .env.*
 !.env.example

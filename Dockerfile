@@ -85,6 +85,14 @@ ENV COMPOSER_HOME=/tmp/composer \
 	npm_config_update_notifier=false \
 	MDEV_ROOT=/app
 
+# Xdebug for step debugging, local only: never part of the production image.
+# Idle unless the container's XDEBUG_MODE is `debug` (see xdebug.ini and the
+# README's "Step debugging"). install-php-extensions fetches the build tools
+# the upstream image removed and cleans them up again.
+COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
+RUN install-php-extensions xdebug-3.5.3
+COPY docker/wordpress/xdebug.ini /usr/local/etc/php/conf.d/zz-xdebug.ini
+
 # -----------------------------------------------------------------------------
 # Production.
 # -----------------------------------------------------------------------------

@@ -1,0 +1,33 @@
+{
+	// Xdebug step debugging (README: "Step debugging"). Needs the "PHP Debug"
+	// extension (xdebug.php-debug). The container sees the repository under two
+	// paths, and a breakpoint only fires for the path it was set for, so pick
+	// the configuration that matches what runs the code.
+	"version": "0.2.0",
+	"configurations": [
+		{
+			// Browser requests (make xdebug-on), WP-CLI and integration tests
+			// (XDEBUG=1): WordPress loads wp-content from /var/www/html.
+			// .wp-core is filled by `make xdebug-core`.
+			"name": "Xdebug: WordPress",
+			"type": "php",
+			"request": "launch",
+			"port": 9003,
+			"pathMappings": {
+				"/var/www/html/wp-content": "${workspaceFolder}/wp-content",
+				"/var/www/html": "${workspaceFolder}/.wp-core",
+				"/app": "${workspaceFolder}"
+			}
+		},
+		{
+			// Unit tests (make test-debug): everything loads from /app.
+			"name": "Xdebug: unit tests",
+			"type": "php",
+			"request": "launch",
+			"port": 9003,
+			"pathMappings": {
+				"/app": "${workspaceFolder}"
+			}
+		}
+	]
+}
