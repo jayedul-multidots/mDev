@@ -90,8 +90,9 @@ final class PostCardMapperTest extends GalleryTestCase {
 	 * Invalid filter results fall back to the permalink.
 	 *
 	 * @param mixed $video Filter result.
+	 *
+	 * @dataProvider invalid_videos
 	 */
-	#[\PHPUnit\Framework\Attributes\DataProvider( 'invalid_videos' )]
 	public function test_invalid_video_falls_back_to_permalink( mixed $video ): void {
 		Filters\expectApplied( PostCardMapper::VIDEO_FILTER )->andReturn( $video );
 

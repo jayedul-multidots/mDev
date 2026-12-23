@@ -12,7 +12,6 @@ namespace Mdev\Gb\Tests\Unit\Blocks\Callout;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Mdev\Gb\Blocks\Callout\Tone;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -57,8 +56,9 @@ final class ToneTest extends TestCase {
 	 * Invalid, hostile or non-string input falls back to the default.
 	 *
 	 * @param mixed $value Untrusted value.
+	 *
+	 * @dataProvider invalid_values
 	 */
-	#[DataProvider( 'invalid_values' )]
 	public function test_invalid_values_fall_back_to_default( mixed $value ): void {
 		self::assertSame( Tone::DEFAULT, Tone::sanitize( $value ) );
 	}

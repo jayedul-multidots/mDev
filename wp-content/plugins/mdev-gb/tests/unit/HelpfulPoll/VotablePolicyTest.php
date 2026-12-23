@@ -10,7 +10,6 @@ declare( strict_types=1 );
 namespace Mdev\Gb\Tests\Unit\HelpfulPoll;
 
 use Mdev\Gb\HelpfulPoll\VotablePolicy;
-use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Only posts anonymous visitors can read accept votes.
@@ -46,8 +45,9 @@ final class VotablePolicyTest extends HelpfulPollTestCase {
 	 * Posts visitors cannot read, and custom post types, never accept votes.
 	 *
 	 * @param array<string, string> $props Post properties.
+	 *
+	 * @dataProvider unreadable_posts
 	 */
-	#[DataProvider( 'unreadable_posts' )]
 	public function test_rejects_posts_visitors_cannot_read( array $props ): void {
 		self::assertFalse( ( new VotablePolicy() )->allows( $this->add_post( 1, $props ) ) );
 	}

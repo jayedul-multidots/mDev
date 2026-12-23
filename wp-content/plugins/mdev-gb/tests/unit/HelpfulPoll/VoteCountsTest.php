@@ -12,7 +12,6 @@ namespace Mdev\Gb\Tests\Unit\HelpfulPoll;
 use Brain\Monkey\Functions;
 use Mdev\Gb\HelpfulPoll\Vote;
 use Mdev\Gb\HelpfulPoll\VoteCounts;
-use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Meta registration, reading and incrementing counts.
@@ -91,8 +90,9 @@ final class VoteCountsTest extends HelpfulPollTestCase {
 	 *
 	 * @param mixed $raw      Raw value.
 	 * @param int   $expected Sanitized value.
+	 *
+	 * @dataProvider raw_counts
 	 */
-	#[DataProvider( 'raw_counts' )]
 	public function test_sanitize_count( mixed $raw, int $expected ): void {
 		self::assertSame( $expected, ( new VoteCounts() )->sanitize_count( $raw ) );
 	}

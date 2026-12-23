@@ -10,7 +10,6 @@ declare( strict_types=1 );
 namespace Mdev\Gb\Tests\Unit\PostGallery;
 
 use Mdev\Gb\PostGallery\GalleryQuery;
-use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Untrusted input becomes bounded WP_Query arguments.
@@ -23,8 +22,9 @@ final class GalleryQueryTest extends GalleryTestCase {
 	 *
 	 * @param mixed  $input    Raw search.
 	 * @param string $expected Sanitized search.
+	 *
+	 * @dataProvider search_inputs
 	 */
-	#[DataProvider( 'search_inputs' )]
 	public function test_search_is_sanitized( mixed $input, string $expected ): void {
 		self::assertSame( $expected, GalleryQuery::from_input( $this->settings(), [ 'search' => $input ] )->search );
 	}

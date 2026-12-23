@@ -1,0 +1,13 @@
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+    # Greenfield code: level 8.
+    level: 8
+    paths:
+        - mdev-gb.php
+        - src
+    excludePaths:
+        - */vendor/*
+        - */node_modules/*
+        - */build/*

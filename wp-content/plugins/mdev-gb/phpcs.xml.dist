@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<ruleset name="mdev-gb">
+	<description>WordPress Coding Standards for the mdev-gb plugin.</description>
+
+	<file>.</file>
+
+	<exclude-pattern>*/vendor/*</exclude-pattern>
+	<exclude-pattern>*/node_modules/*</exclude-pattern>
+	<exclude-pattern>*/build/*</exclude-pattern>
+	<exclude-pattern>*/tests/*</exclude-pattern>
+
+	<arg value="ps"/>
+	<arg name="parallel" value="8"/>
+	<arg name="extensions" value="php"/>
+	<arg name="cache" value=".phpcs.cache"/>
+
+	<rule ref="WordPress-Extra">
+		<!-- New codebase convention: short array syntax (AGENTS.md section 3). -->
+		<exclude name="Universal.Arrays.DisallowShortArraySyntax"/>
+	</rule>
+	<rule ref="Generic.Arrays.DisallowLongArraySyntax"/>
+	<rule ref="WordPress-Docs"/>
+
+	<!-- Self-hosted Docker deployment, not WordPress VIP: VIP sniffs disabled. -->
+
+	<config name="minimum_wp_version" value="6.8"/>
+	<config name="testVersion" value="8.3-"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="mdev-gb"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="mdev"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- PSR-4 class files are named after their class. -->
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>*/src/*</exclude-pattern>
+	</rule>
+</ruleset>

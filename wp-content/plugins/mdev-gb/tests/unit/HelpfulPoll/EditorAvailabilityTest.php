@@ -10,7 +10,6 @@ declare( strict_types=1 );
 namespace Mdev\Gb\Tests\Unit\HelpfulPoll;
 
 use Mdev\Gb\HelpfulPoll\EditorAvailability;
-use PHPUnit\Framework\Attributes\DataProvider;
 use WP_Block_Type;
 use WP_Block_Type_Registry;
 use WP_Screen;
@@ -73,8 +72,9 @@ final class EditorAvailabilityTest extends HelpfulPollTestCase {
 	 *
 	 * @param string $base      Screen base.
 	 * @param string $post_type Screen post type.
+	 *
+	 * @dataProvider untouched_screens
 	 */
-	#[DataProvider( 'untouched_screens' )]
 	public function test_untouched_elsewhere( string $base, string $post_type ): void {
 		( new EditorAvailability( $this->registry ) )->restrict(
 			new WP_Screen(
