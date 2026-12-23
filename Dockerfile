@@ -36,7 +36,10 @@ RUN composer dump-autoload --no-dev --classmap-authoritative --working-dir=wp-co
 # -----------------------------------------------------------------------------
 FROM wordpress:${WP_VERSION}-php${PHP_VERSION}-apache AS base
 
-ADD --chmod=0755 https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar /usr/local/bin/wp
+# WP-CLI. `wp` is a wrapper that runs it as www-data when called as root, so
+# `docker compose exec wordpress wp ...` needs no --allow-root (see wp-cli.sh).
+ADD --chmod=0755 https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar /usr/local/lib/wp-cli.phar
+COPY --chmod=0755 docker/wordpress/wp-cli.sh /usr/local/bin/wp
 
 COPY docker/wordpress/php.ini /usr/local/etc/php/conf.d/zz-mdev.ini
 COPY docker/wordpress/wp-config-mdev.php /usr/local/etc/mdev/wp-config-mdev.php

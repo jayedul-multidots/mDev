@@ -40,6 +40,11 @@ make provision            # re-run install/activation (idempotent)
 make image                # build the production image locally
 ```
 
+Inside the container, `wp` always runs as `www-data`, also from a root shell
+(`docker compose exec wordpress wp …`, Docker Desktop's Exec tab). So no
+`--allow-root` is needed, and files WP-CLI writes stay writable by Apache. To
+run as root deliberately, pass `--allow-root`.
+
 The custom plugin and themes are bind-mounted, so edits are live. PHP tooling
 runs in a `composer:2` container; npm uses host Node (22.13 or newer) when
 available, otherwise a `node:22` container.
