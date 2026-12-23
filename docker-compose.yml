@@ -39,6 +39,8 @@ services:
       WP_ADMIN_USER: ${WP_ADMIN_USER:-}
       WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD:-}
       WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL:-}
+      # Shared secret of the company sync REST route (stock-feed below).
+      MDSM_FEED_TOKEN: ${MDSM_FEED_TOKEN:?MDSM_FEED_TOKEN is required}
     volumes:
       # The whole wp-content lives in a host folder (relative to the project
       # root unless absolute), so it can be browsed and backed up on the
@@ -126,6 +128,37 @@ services:
         # Unique alias so `redis` never collides with another project's Redis.
         aliases:
           - ${COMPOSE_PROJECT_NAME}-redis
+
+  # Node.js service (services/stock-feed): downloads the Nasdaq company list
+  # at start-up and every COMPANY_SYNC_INTERVAL_MINUTES and sends it to
+  # WordPress's REST API (mdev-stock-market creates/updates the company posts);
+  # streams prices for PRICE_SYMBOLS from Finnhub into Redis. Both over the
+  # project's private network only: it is not on traenet and publishes no port.
+  # Locally built from ./services/stock-feed; on servers the deploy script
+  # pins FEED_IMAGE to the tag CI pushed.
+  stock-feed:
+    image: ${FEED_IMAGE:-mdev/stock-feed:local}
+    build:
+      context: ./services/stock-feed
+    restart: unless-stopped
+    # Forwards SIGTERM so the feed writes pending prices before it stops.
+    init: true
+    depends_on:
+      wordpress:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      MDSM_FEED_TOKEN: ${MDSM_FEED_TOKEN:?MDSM_FEED_TOKEN is required}
+      WP_INTERNAL_URL: http://wordpress/
+      COMPANY_SYNC_INTERVAL_MINUTES: ${COMPANY_SYNC_INTERVAL_MINUTES:-360}
+      REDIS_HOST: ${COMPOSE_PROJECT_NAME}-redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      FINNHUB_API_KEY: ${FINNHUB_API_KEY:-}
+      PRICE_SYMBOLS: ${PRICE_SYMBOLS:-}
+      LOG_LEVEL: ${FEED_LOG_LEVEL:-info}
+    networks:
+      - default
 
 networks:
   traenet:

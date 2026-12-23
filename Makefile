@@ -11,6 +11,9 @@ XDEBUG_EXEC := $(if $(filter 1,$(XDEBUG)),$(XDEBUG_ENV))
 WP := $(COMPOSE) exec -u www-data $(XDEBUG_EXEC) wordpress wp
 # Host npm is much faster than a bind-mounted container on macOS; fall back to the container.
 NPM := $(shell command -v npm >/dev/null 2>&1 && echo "npm --prefix wp-content/plugins/mdev-gb" || echo "$(TOOLS) node npm")
+# The stock feed service (Node.js, services/stock-feed): same host/container choice.
+FEED_DIR := services/stock-feed
+FEED_NPM := $(shell command -v npm >/dev/null 2>&1 && echo "npm --prefix $(FEED_DIR)" || echo "$(TOOLS) -w /app/$(FEED_DIR) node npm")
 
 # Custom plugins. Each has a single composer.json: its runtime autoloader, plus
 # PHPCS, PHPStan and PHPUnit in require-dev (all in the plugin's vendor/).
@@ -39,6 +42,7 @@ init: .env network up install build provision ## First-time setup: containers, d
 .env:
 	cp .env.example .env
 	@$(MAKE) --no-print-directory salts-write
+	@$(MAKE) --no-print-directory feed-token-write
 	@echo "Created .env from .env.example - review it."
 
 .PHONY: network
@@ -57,8 +61,9 @@ composer-update: ## Composer update in each plugin (refreshes its composer.lock)
 	@for p in $(PLUGINS); do echo "== $$p"; $(call plugin_composer,$$p) update --no-interaction --no-progress || exit 1; done
 
 .PHONY: npm-install
-npm-install: ## npm ci for mdev-gb
+npm-install: ## npm ci for mdev-gb and the stock feed service
 	$(NPM) ci
+	$(FEED_NPM) ci
 
 .PHONY: build
 build: ## Build mdev-gb block assets
@@ -112,11 +117,30 @@ lint: ## PHPCS and PHPStan per plugin (needs make up), ESLint, Stylelint, TypeSc
 	$(NPM) run lint:js
 	$(NPM) run lint:css
 	$(NPM) run typecheck
+	$(FEED_NPM) run lint
+	$(FEED_NPM) run typecheck
 
 .PHONY: test
-test: ## PHPUnit per plugin (needs make up) and Vitest
+test: ## PHPUnit per plugin (needs make up), Vitest and the stock feed's node:test suite
 	@for p in $(PLUGINS); do echo "== $$p: PHPUnit"; $(call plugin_composer,$$p) test || exit 1; done
 	$(NPM) run test:unit
+	$(FEED_NPM) test
+
+.PHONY: feed-logs
+feed-logs: ## Follow the stock feed service's logs (company syncs, price stream)
+	$(COMPOSE) logs -f stock-feed
+
+.PHONY: feed-sync
+feed-sync: ## Sync the company list now (restarts the stock feed, which syncs at start-up)
+	$(COMPOSE) restart stock-feed
+
+.PHONY: prices
+prices: ## Show the latest prices the stock feed stored in Redis
+	@$(COMPOSE) exec -T redis sh -c 'for s in $$(redis-cli --no-auth-warning ZREVRANGE mdsm:prices 0 -1); do printf "%-8s " "$$s"; redis-cli --no-auth-warning HMGET "mdsm:price:$$s" price timestamp | paste -sd " " -; done'
+
+.PHONY: feed-token
+feed-token: ## Print a fresh MDSM_FEED_TOKEN for .env
+	@echo "MDSM_FEED_TOKEN=$$(openssl rand -hex 32)"
 
 .PHONY: test-integration
 test-integration: ## Integration tests: real WordPress on a separate <DB_NAME>_test database, e.g. make test-integration ARGS="--filter Render"
@@ -168,6 +192,10 @@ salts: ## Print fresh WordPress salts for .env
 	@for k in AUTH_KEY SECURE_AUTH_KEY LOGGED_IN_KEY NONCE_KEY AUTH_SALT SECURE_AUTH_SALT LOGGED_IN_SALT NONCE_SALT; do \
 		echo "WORDPRESS_$$k=$$(openssl rand -base64 48 | tr -d '\n=+/')"; \
 	done
+
+.PHONY: feed-token-write
+feed-token-write:
+	@perl -pi -e "s|^MDSM_FEED_TOKEN=.*|MDSM_FEED_TOKEN=$$(openssl rand -hex 32)|" .env
 
 .PHONY: salts-write
 salts-write:

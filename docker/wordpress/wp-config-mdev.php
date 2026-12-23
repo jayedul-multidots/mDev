@@ -19,6 +19,11 @@ if ( '' !== $mdev_home ) {
 }
 unset( $mdev_home );
 
+// Shared secret the stock feed service sends to mdev-stock-market's company
+// sync REST route. From the environment only (MDSM_FEED_TOKEN in .env); the
+// route stays closed while it is empty or shorter than 32 characters.
+define( 'MDSM_FEED_TOKEN', getenv_docker( 'MDSM_FEED_TOKEN', '' ) );
+
 // Code ships in the image; never let WordPress edit or install it at runtime.
 define( 'DISALLOW_FILE_EDIT', true );
 define( 'DISALLOW_FILE_MODS', filter_var( getenv_docker( 'WP_DISALLOW_FILE_MODS', 'true' ), FILTER_VALIDATE_BOOLEAN ) );
