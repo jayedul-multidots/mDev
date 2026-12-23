@@ -3,10 +3,14 @@
 # Server-side deploy. Invoked by .github/workflows/deploy.yml over SSH, or by
 # hand for a rollback:
 #
-#   ./scripts/deploy.sh ghcr.io/<owner>/<repo>:sha-<commit>
+#   ./scripts/deploy.sh ghcr.io/<owner>/<repo>:sha-<commit> [ghcr.io/<owner>/<repo>/stock-feed:sha-<commit>]
+#
+# The second image is the stock feed service; when omitted, the one pinned in
+# .env (FEED_IMAGE) is kept.
 #
 # Expects, in the current directory: docker-compose.yml, scripts/, and an
-# environment-specific .env (never committed, never overwritten by CI).
+# environment-specific .env (never committed, never overwritten by CI) that
+# also sets MDSM_FEED_TOKEN.
 #
 # Docker access, in order of preference:
 #   1. the user can run docker directly (member of the `docker` group);
@@ -30,7 +34,8 @@ if [ "${1:-}" = "--stdin-secrets" ]; then
 	exec </dev/null
 fi
 
-IMAGE="${1:?Usage: deploy.sh [--stdin-secrets] <image:tag>}"
+IMAGE="${1:?Usage: deploy.sh [--stdin-secrets] <image:tag> [<feed-image:tag>]}"
+FEED_IMAGE="${2:-}"
 REGISTRY="${REGISTRY:-ghcr.io}"
 cd "$(dirname "$0")/.."
 
@@ -77,11 +82,19 @@ if [ -n "${REGISTRY_TOKEN}" ]; then
 		| docker_cmd login "${REGISTRY}" -u "${REGISTRY_USER:?REGISTRY_USER is required with a registry token}" --password-stdin >/dev/null
 fi
 
-# Pin the image tag in .env so manual `docker compose` runs use the same build.
-if grep -q '^WP_IMAGE=' .env; then
-	sed -i.bak "s|^WP_IMAGE=.*|WP_IMAGE=${IMAGE}|" .env && rm -f .env.bak
-else
-	printf '\nWP_IMAGE=%s\n' "${IMAGE}" >> .env
+# Pin image tags in .env so manual `docker compose` runs use the same builds.
+pin_env() {
+	if grep -q "^$1=" .env; then
+		sed -i.bak "s|^$1=.*|$1=$2|" .env && rm -f .env.bak
+	else
+		printf '\n%s=%s\n' "$1" "$2" >> .env
+	fi
+}
+pin_env WP_IMAGE "${IMAGE}"
+if [ -n "${FEED_IMAGE}" ]; then
+	pin_env FEED_IMAGE "${FEED_IMAGE}"
+elif ! grep -q '^FEED_IMAGE=.' .env; then
+	fail "No stock feed image: pass it as the second argument (FEED_IMAGE is not set in .env)."
 fi
 
 # Create the shared network only when Docker says it does not exist; any other
@@ -95,8 +108,8 @@ else
 	fail "Could not inspect network traenet: ${network_err}"
 fi
 
-log "Pulling ${IMAGE}..."
-compose pull wordpress db redis
+log "Pulling ${IMAGE} and the stock feed image..."
+compose pull wordpress db redis stock-feed
 
 # --- wp-content on the host ------------------------------------------------------
 # Value of KEY in .env (last one wins, surrounding quotes removed), or DEFAULT.

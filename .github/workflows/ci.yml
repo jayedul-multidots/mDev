@@ -74,6 +74,27 @@ jobs:
       - run: npm run test:unit
       - run: npm run build
 
+  feed:
+    name: Stock feed service (TypeScript, ESLint, node:test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/stock-feed
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: services/stock-feed/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
   image:
     name: Docker image builds
     runs-on: ubuntu-latest
@@ -87,3 +108,9 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: services/stock-feed
+          push: false
+          cache-from: type=gha,scope=stock-feed
+          cache-to: type=gha,mode=max,scope=stock-feed

@@ -44,6 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.image.outputs.ref }}
+      feed_image: ${{ steps.image.outputs.feed_ref }}
     steps:
       - uses: actions/checkout@v4
 
@@ -73,11 +74,30 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # The stock feed service (services/stock-feed), tagged like the WordPress image.
+      - id: feed-meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/stock-feed
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=ref,event=branch
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: services/stock-feed
+          push: true
+          tags: ${{ steps.feed-meta.outputs.tags }}
+          labels: ${{ steps.feed-meta.outputs.labels }}
+          cache-from: type=gha,scope=stock-feed
+          cache-to: type=gha,mode=max,scope=stock-feed
+
       - id: image
-        name: Resolve immutable image reference
+        name: Resolve immutable image references
         run: |
           image="$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
           echo "ref=${image}:sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "feed_ref=${image}/stock-feed:sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
   deploy:
     name: Deploy to ${{ github.ref_name }}
@@ -181,6 +201,7 @@ jobs:
       - name: Pull and restart
         env:
           IMAGE: ${{ needs.build.outputs.image }}
+          FEED_IMAGE: ${{ needs.build.outputs.feed_image }}
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_TOKEN: ${{ secrets.GHCR_PULL_TOKEN || secrets.GITHUB_TOKEN }}
           SUDO_PASSWORD: ${{ secrets.SUDO_PASSWORD }}
@@ -190,7 +211,7 @@ jobs:
           # sudo only when the SSH user cannot run docker directly.
           # shellcheck disable=SC2029 # values are meant to expand locally, then be quoted remotely
           printf '%s\n%s\n' "$SUDO_PASSWORD" "$REGISTRY_TOKEN" \
-            | ssh target "cd '$DEPLOY_PATH' && REGISTRY_USER='$REGISTRY_USER' ./scripts/deploy.sh --stdin-secrets '$IMAGE'"
+            | ssh target "cd '$DEPLOY_PATH' && REGISTRY_USER='$REGISTRY_USER' ./scripts/deploy.sh --stdin-secrets '$IMAGE' '$FEED_IMAGE'"
 
       - name: Remove SSH key
         if: always()

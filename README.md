@@ -10,6 +10,7 @@ immutable image.
 | `wp-content/plugins/mdev-stock-market` | Stock market blocks and the company post type (PSR-4 PHP + `@wordpress/scripts` blocks) | yes |
 | `wp-content/themes/mdev-fse` | Full site editing block theme (templates, parts, patterns, dark style variation) | yes |
 | `wp-content/themes/mdev-block` | Lean editorial block theme (minimal template set, serif tokens) | yes |
+| `services/stock-feed` | Node.js service: syncs the Nasdaq company list into WordPress, streams prices into Redis ([Stock feed service](#stock-feed-service)) | yes |
 | `<plugin>/composer.json` | One per plugin (never per block): runtime autoloader, plus dev tools (PHPCS, PHPStan, PHPUnit) in `require-dev`. There is no root `composer.json` | yes |
 | other `wp-content/plugins/*` | Third-party plugins, added by hand where needed; never in the image | no |
 | `Dockerfile` | `dev` and `production` targets | yes |
@@ -37,9 +38,12 @@ Daily commands (`make help` lists everything):
 make up / make down       # start / stop
 make watch                # rebuild blocks on change
 make wp ARGS="plugin list"
-make check                # PHPCS, PHPStan, PHPUnit, ESLint, Stylelint, tsc, Vitest
+make check                # PHPCS, PHPStan, PHPUnit, ESLint, Stylelint, tsc, Vitest, stock feed tests
 make provision            # re-run install/activation (idempotent)
 make image                # build the production image locally
+make feed-logs            # follow the stock feed (company syncs, price stream)
+make feed-sync            # sync the company list now
+make prices               # latest prices the stock feed stored in Redis
 ```
 
 Inside the container, `wp` always runs as `www-data`, also from a root shell
@@ -180,19 +184,77 @@ Block code is TypeScript (strict), checked by `npm run typecheck` (part of
 `make check`); webpack only strips the types. `types/` declares what
 dependencies do not ship, such as `@wordpress/block-editor`'s API.
 
+## Stock feed service
+
+`services/stock-feed` is a small TypeScript service for Node.js 22 (compose
+service `stock-feed`) with two jobs:
+
+```
+nasdaqtrader.com ─HTTPS─► stock-feed ─REST (private network)─► WordPress ─► mdsm-company posts + post meta
+Finnhub ─WebSocket─► stock-feed ─redis client─► Redis (latest price per symbol)
+```
+
+**Company list.** At start-up and then every `COMPANY_SYNC_INTERVAL_MINUTES`
+(default 360), the feed downloads Nasdaq's free symbol directory
+(`nasdaqlisted.txt`). It keeps live company shares: no test issues, ETFs,
+warrants, rights, units or notes, about 3,600 companies. It posts them in
+batches of 100 to `POST /wp-json/mdsm/v1/companies/sync` over the project's
+private network (`http://wordpress/`, never through Traefik). mdev-stock-market
+creates one `mdsm-company` post per symbol, at `/companies/<symbol>/`, with
+the listing data as post meta: `mdsm_symbol`, `mdsm_company_name`,
+`mdsm_security_name`, `mdsm_exchange`, `mdsm_market_category`,
+`mdsm_financial_status`, `mdsm_round_lot_size` and `mdsm_synced_at`. Later
+syncs update changed data. They rewrite the title only when the listed name
+changes, so titles edited by hand survive. Trashed companies are left alone.
+Re-running a sync changes only `mdsm_synced_at`. The meta is readable in the
+REST API but owned by the feed, so nobody can edit it there. New companies are
+published; the `mdsm_company_sync_post_status` filter can make them drafts
+instead. A failed run is retried after 60 seconds.
+
+**Prices.** With `FINNHUB_API_KEY` set (a free key from finnhub.io), the feed
+keeps a WebSocket open to Finnhub for the symbols in `PRICE_SYMBOLS` (at most
+50 on the free plan). It reconnects with backoff and writes the latest trade
+per symbol to Redis once a second with the `redis` client library:
+
+| Key | Type | Content |
+|---|---|---|
+| `mdsm:price:<SYMBOL>` | hash | `symbol`, `price`, `size`, `timestamp` (trade time, ms), `updated_at` (ms). Expires 7 days after the last trade |
+| `mdsm:prices` | sorted set | symbols, scored by last trade time |
+
+Without a key, price streaming is off and the company sync still runs.
+
+**Authentication.** The feed sends `MDSM_FEED_TOKEN` (at least 32 characters,
+in `.env`) in the `X-MDSM-Feed-Token` header. WordPress compares it in constant
+time and refuses the route while its own copy is missing or too short. The
+service is not on `traenet` and publishes no port.
+
+Commands: `make feed-logs`, `make feed-sync` (restart = immediate sync),
+`make prices`. Configuration: the "Stock feed" block of `.env.example`.
+
+Code and tests are TypeScript, in `services/stock-feed/src` and
+`services/stock-feed/test`. In that folder: `npm run typecheck` (strict `tsc`),
+`npm run lint` (WordPress ESLint rules with typescript-eslint) and `npm test`
+(`node:test`, running the `.ts` files directly through Node's type stripping);
+all three are part of `make check`. `npm run build` compiles `src` to `dist/`,
+which is what the image runs (`node dist/index.js`); the Dockerfile compiles in
+a build stage, so `dist/` is never committed. `npm run dev` runs `src/index.ts`
+without a build.
+
 ## CI/CD
 
 - **CI** (`.github/workflows/ci.yml`): every PR and push to `main` runs, for
   each plugin, PHPCS (WordPress-Extra + Docs), PHPStan level 8 and PHPUnit +
   Brain Monkey; then, again for each plugin, ESLint, Stylelint, the TypeScript
-  check (mdev-gb only), the JS unit tests and the block build; and a production
-  image build.
+  check (mdev-gb only), the JS unit tests and the block build; the TypeScript
+  check, ESLint, the `node:test` suite and the build of the stock feed; and
+  builds of the production image and the stock feed image.
 - **Deploy** (`.github/workflows/deploy.yml`): pushing to `staging` or
   `production` runs CI, builds and pushes
-  `ghcr.io/<owner>/<repo>:sha-<commit>`, then over SSH uploads
-  `docker-compose.yml` + `scripts/` and runs `scripts/deploy.sh`. That pins the
-  image tag in `.env`, pulls, runs `up --wait`, then runs `mdev-provision`
-  (DB upgrade + theme/plugin activation).
+  `ghcr.io/<owner>/<repo>:sha-<commit>` and
+  `ghcr.io/<owner>/<repo>/stock-feed:sha-<commit>`, then over SSH uploads
+  `docker-compose.yml` + `scripts/` and runs `scripts/deploy.sh`. That pins both
+  image tags in `.env` (`WP_IMAGE`, `FEED_IMAGE`), pulls, runs `up --wait`, then
+  runs `mdev-provision` (DB upgrade + theme/plugin activation).
 
 ### Server preparation (once per environment)
 
@@ -207,6 +269,8 @@ dependencies do not ship, such as `@wordpress/block-editor`'s API.
    - HTTPS settings: see [Cloudflare origin certificate](#cloudflare-origin-certificate-https) below
    - `WP_ENVIRONMENT_TYPE=production`, `WP_DISALLOW_FILE_MODS=true`, `WORDPRESS_DEBUG=`
    - strong DB passwords and salts (`make salts`)
+   - `REDIS_PASSWORD` and `MDSM_FEED_TOKEN` (`make feed-token`), both required;
+     optionally `FINNHUB_API_KEY` and `PRICE_SYMBOLS` for price streaming
    - `WP_AUTO_INSTALL=true` for a fresh site, or `false` if you import a database
 3. In GitHub → Settings → Environments, create `staging` and/or `production` with:
    - secrets: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY` (the private key file, not `.pub`),
@@ -259,8 +323,10 @@ two files and restart the `wordpress` container.
 ### Rollback
 
 ```sh
-ssh -t server 'cd /home/ubuntu/mdev && ./scripts/deploy.sh ghcr.io/<owner>/<repo>:sha-<previous>'
+ssh -t server 'cd /home/ubuntu/mdev && ./scripts/deploy.sh ghcr.io/<owner>/<repo>:sha-<previous> ghcr.io/<owner>/<repo>/stock-feed:sha-<previous>'
 ```
+
+Leave out the second image to keep the stock feed image pinned in `.env`.
 
 `-t` lets sudo ask for your password if the user is not in the `docker` group.
 
@@ -283,7 +349,9 @@ rolled back, so back them up separately.
 - Redis (`redis` service) is reachable on the project network and on `traenet`
   as `<COMPOSE_PROJECT_NAME>-redis:6379`, password `REDIS_PASSWORD` (required).
   Its snapshots live in `REDIS_DATA_DIR` (default `./data/redis`, git-ignored).
-- Only WordPress and Redis join `traenet`.
+- Only WordPress and Redis join `traenet`. The stock feed reaches WordPress
+  (`http://wordpress/`) and Redis (`<COMPOSE_PROJECT_NAME>-redis`) on the
+  project network only.
 
 ## Standards
 

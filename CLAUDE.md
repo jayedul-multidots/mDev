@@ -2,7 +2,9 @@
 
 Dockerized WordPress site. Custom code: plugins `wp-content/plugins/mdev-gb`
 and `wp-content/plugins/mdev-stock-market`, block themes
-`wp-content/themes/mdev-block` and `wp-content/themes/mdev-fse`. There is no
+`wp-content/themes/mdev-block` and `wp-content/themes/mdev-fse`, and the
+TypeScript Node.js service `services/stock-feed` (own `package.json`, compose
+service `stock-feed`; strict `tsc`, compiled to `dist/` in its image). There is no
 root `composer.json`: each plugin has a single `composer.json` (runtime
 autoloader, plus PHPCS, PHPStan and PHPUnit in `require-dev`, all in the
 plugin's `vendor/`); blocks never get their own. Third-party plugins are not
