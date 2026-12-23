@@ -32,6 +32,7 @@ node_modules/
 !/wp-content/themes/
 /wp-content/plugins/*
 !/wp-content/plugins/mdev-gb/
+!/wp-content/plugins/mdev-stock-market/
 /wp-content/themes/*
 !/wp-content/themes/mdev-block/
 !/wp-content/themes/mdev-fse/
@@ -40,5 +41,7 @@ node_modules/
 # Build artefacts
 /wp-content/plugins/mdev-gb/build/
 /wp-content/plugins/mdev-gb/vendor/
-# Playwright output (traces, failure screenshots).
 /wp-content/plugins/mdev-gb/tests/e2e/artifacts/
+/wp-content/plugins/mdev-stock-market/build/
+/wp-content/plugins/mdev-stock-market/vendor/
+/wp-content/plugins/mdev-stock-market/tests/e2e/artifacts/
