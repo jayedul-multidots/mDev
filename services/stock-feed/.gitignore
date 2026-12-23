@@ -1,0 +1,4 @@
+# npm packages (npm ci).
+/node_modules/
+# Compiled output (npm run build).
+/dist/

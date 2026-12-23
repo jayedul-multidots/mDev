@@ -1,0 +1,11 @@
+Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares
+AAPL|Apple Inc. - Common Stock|Q|N|N|100|N|N
+AAPW|Roundhill AAPL WeeklyPay ETF|G|N|N|100|Y|N
+ABCDW|ABCD Acquisition Corp - Warrant|S|N|N|100|N|N
+ABCDU|ABCD Acquisition Corp - Units|S|N|N|100|N|N
+ABCDR|ABCD Acquisition Corp - Rights|S|N|N|100|N|N
+ASML|ASML Holding N.V. - New York Registry Shares|Q|N|N|100|N|N
+BIPC|Example Partners L.P. - Common Units Representing Limited Partnership Interests|Q|N|D|100|N|N
+GOOG|Alphabet Inc. - Class C Capital Stock|Q|N|N|100|N|N
+ZXZZT|NASDAQ TEST STOCK|G|Y|N|100|N|N
+File Creation Time: 1223202614:01|||||||

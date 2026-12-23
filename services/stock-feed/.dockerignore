@@ -1,0 +1,7 @@
+# Only what the image build needs: manifests, TypeScript config and src/.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.build.json
+!src/
