@@ -7,7 +7,7 @@ immutable image.
 | Path | What | Versioned |
 |---|---|---|
 | `wp-content/plugins/mdev-gb` | Custom block plugin (PSR-4 PHP + `@wordpress/scripts` blocks) | yes |
-| `wp-content/plugins/mdev-stock-market` | Stock market blocks and the company post type (PSR-4 PHP + `@wordpress/scripts` blocks); not in the production image yet | yes |
+| `wp-content/plugins/mdev-stock-market` | Stock market blocks and the company post type (PSR-4 PHP + `@wordpress/scripts` blocks) | yes |
 | `wp-content/themes/mdev-fse` | Full site editing block theme (templates, parts, patterns, dark style variation) | yes |
 | `wp-content/themes/mdev-block` | Lean editorial block theme (minimal template set, serif tokens) | yes |
 | `<plugin>/composer.json` | One per plugin (never per block): runtime autoloader, plus dev tools (PHPCS, PHPStan, PHPUnit) in `require-dev`. There is no root `composer.json` | yes |
@@ -184,8 +184,8 @@ dependencies do not ship, such as `@wordpress/block-editor`'s API.
 
 - **CI** (`.github/workflows/ci.yml`): every PR and push to `main` runs, for
   each plugin, PHPCS (WordPress-Extra + Docs), PHPStan level 8 and PHPUnit +
-  Brain Monkey; then ESLint,
-  Stylelint, the TypeScript check, Vitest, the block build, and a production
+  Brain Monkey; then, again for each plugin, ESLint, Stylelint, the TypeScript
+  check (mdev-gb only), the JS unit tests and the block build; and a production
   image build.
 - **Deploy** (`.github/workflows/deploy.yml`): pushing to `staging` or
   `production` runs CI, builds and pushes

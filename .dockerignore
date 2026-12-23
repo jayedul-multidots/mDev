@@ -25,6 +25,7 @@ wp-content/*
 !wp-content/plugins
 wp-content/plugins/*
 !wp-content/plugins/mdev-gb
+!wp-content/plugins/mdev-stock-market
 !wp-content/themes
 wp-content/themes/*
 !wp-content/themes/mdev-block

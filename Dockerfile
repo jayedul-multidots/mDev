@@ -3,32 +3,46 @@
 # mdev WordPress image.
 #
 #   dev        WordPress core + tooling; custom code is bind-mounted locally.
-#   production Immutable image: core + custom themes/plugin + Composer-managed
-#              third-party plugins. Only wp-content/uploads is writable state.
+#   production Immutable image: core + the custom themes and plugins. Only
+#              wp-content/uploads is writable state.
 
 ARG WP_VERSION=7.1
 ARG PHP_VERSION=8.3
 ARG NODE_VERSION=22
 
 # -----------------------------------------------------------------------------
-# Block editor assets for mdev-gb.
+# Block editor assets, one stage per plugin (BuildKit builds them in parallel).
 # -----------------------------------------------------------------------------
-FROM node:22-alpine AS assets
+FROM node:22-alpine AS gb-assets
 WORKDIR /build/mdev-gb
 COPY wp-content/plugins/mdev-gb/package.json wp-content/plugins/mdev-gb/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY wp-content/plugins/mdev-gb/ ./
 RUN npm run build
 
+FROM node:22-alpine AS stock-market-assets
+WORKDIR /build/mdev-stock-market
+COPY wp-content/plugins/mdev-stock-market/package.json wp-content/plugins/mdev-stock-market/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY wp-content/plugins/mdev-stock-market/ ./
+RUN npm run build
+
 # -----------------------------------------------------------------------------
-# Composer: mdev-gb runtime autoloader only (--no-dev: its dev tools in
-# require-dev are never installed in the image).
+# Composer: each custom plugin's runtime autoloader only (--no-dev: the dev
+# tools in require-dev are never installed in the image).
 # -----------------------------------------------------------------------------
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY wp-content/plugins/mdev-gb/composer.json wp-content/plugins/mdev-gb/
 COPY wp-content/plugins/mdev-gb/src/ wp-content/plugins/mdev-gb/src/
 RUN composer dump-autoload --no-dev --classmap-authoritative --working-dir=wp-content/plugins/mdev-gb
+# mdev-stock-market autoloads MDSM\ from classes/ and each block's classes
+# from src/<block>/classes/, so both folders must be present when the
+# authoritative classmap is generated.
+COPY wp-content/plugins/mdev-stock-market/composer.json wp-content/plugins/mdev-stock-market/
+COPY wp-content/plugins/mdev-stock-market/classes/ wp-content/plugins/mdev-stock-market/classes/
+COPY wp-content/plugins/mdev-stock-market/src/ wp-content/plugins/mdev-stock-market/src/
+RUN composer dump-autoload --no-dev --classmap-authoritative --working-dir=wp-content/plugins/mdev-stock-market
 
 # -----------------------------------------------------------------------------
 # Runtime base.
@@ -109,4 +123,11 @@ COPY --chown=www-data:www-data wp-content/themes/vaultrix/ /var/www/html/wp-cont
 COPY --chown=www-data:www-data wp-content/plugins/mdev-gb/mdev-gb.php wp-content/plugins/mdev-gb/readme.txt /var/www/html/wp-content/plugins/mdev-gb/
 COPY --chown=www-data:www-data wp-content/plugins/mdev-gb/src/ /var/www/html/wp-content/plugins/mdev-gb/src/
 COPY --chown=www-data:www-data wp-content/plugins/mdev-gb/views/ /var/www/html/wp-content/plugins/mdev-gb/views/
-COPY --from=assets --chown=www-data:www-data /build/mdev-gb/build/ /var/www/html/wp-content/plugins/mdev-gb/build/
+COPY --from=gb-assets --chown=www-data:www-data /build/mdev-gb/build/ /var/www/html/wp-content/plugins/mdev-gb/build/
+
+# src/ is needed at runtime: block classes autoload from src/<block>/classes/.
+# The blocks themselves (block.json, render.php, assets) register from build/.
+COPY --chown=www-data:www-data wp-content/plugins/mdev-stock-market/mdev-stock-market.php /var/www/html/wp-content/plugins/mdev-stock-market/
+COPY --chown=www-data:www-data wp-content/plugins/mdev-stock-market/classes/ /var/www/html/wp-content/plugins/mdev-stock-market/classes/
+COPY --chown=www-data:www-data wp-content/plugins/mdev-stock-market/src/ /var/www/html/wp-content/plugins/mdev-stock-market/src/
+COPY --from=stock-market-assets --chown=www-data:www-data /build/mdev-stock-market/build/ /var/www/html/wp-content/plugins/mdev-stock-market/build/

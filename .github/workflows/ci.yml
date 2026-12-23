@@ -48,11 +48,15 @@ jobs:
       - run: composer test
 
   js:
-    name: JS (ESLint, Stylelint, TypeScript, Vitest, build)
+    name: JS ${{ matrix.plugin }} (ESLint, Stylelint, TypeScript, unit tests, build)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: [mdev-gb, mdev-stock-market]
     defaults:
       run:
-        working-directory: wp-content/plugins/mdev-gb
+        working-directory: wp-content/plugins/${{ matrix.plugin }}
     steps:
       - uses: actions/checkout@v4
 
@@ -60,12 +64,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: wp-content/plugins/mdev-gb/package-lock.json
+          cache-dependency-path: wp-content/plugins/${{ matrix.plugin }}/package-lock.json
 
       - run: npm ci --no-audit --no-fund
       - run: npm run lint:js
       - run: npm run lint:css
-      - run: npm run typecheck
+      # Only mdev-gb is TypeScript; plugins without a typecheck script skip it.
+      - run: npm run typecheck --if-present
       - run: npm run test:unit
       - run: npm run build
 
