@@ -1,11 +1,19 @@
 {
     "name": "mdev/mdev-stock-market",
-    "description": "Stock market blocks for the mdev site. PSR-4: MDSM\\ loads from classes/, and MDSM\\<BlockDirInPascalCase>\\ loads from src/<block-dir>/classes/ (checked first, as the longer prefix).",
+    "description": "Stock market blocks for the mdev site. PSR-4: MDSM\\ loads from classes/, and MDSM\\<BlockDirInPascalCase>\\ loads from src/<block-dir>/classes/ (checked first, as the longer prefix). The plugin's only Composer file: require-dev holds the development tools (PHPCS, PHPStan, PHPUnit); production builds use --no-dev.",
     "type": "wordpress-plugin",
     "version": "0.1.0",
     "license": "GPL-2.0-or-later",
     "require": {
         "php": ">=8.3"
+    },
+    "require-dev": {
+        "brain/monkey": "^2.6",
+        "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+        "phpstan/phpstan": "^2.0",
+        "phpunit/phpunit": "^10.5",
+        "szepeviktor/phpstan-wordpress": "^2.0",
+        "wp-coding-standards/wpcs": "^3.1"
     },
     "autoload": {
         "psr-4": {
@@ -15,14 +23,30 @@
         }
     },
     "scripts": {
-        "test": "@php \"${MDEV_ROOT:-../../..}/vendor/bin/phpunit\" --configuration \"${MDEV_ROOT:-../../..}/phpunit.xml.dist\" --testsuite mdev-stock-market"
+        "phpcs": "@php vendor/bin/phpcs",
+        "phpcs:fix": "@php vendor/bin/phpcbf",
+        "phpstan": "@php vendor/bin/phpstan analyse --memory-limit=1G",
+        "test": "@php vendor/bin/phpunit",
+        "check": [
+            "@phpcs",
+            "@phpstan",
+            "@test"
+        ]
     },
     "scripts-descriptions": {
-        "test": "Run the mdev-stock-market PHPUnit suite with the repository root toolchain (MDEV_ROOT, default ../../..). Run `composer install` in the root first."
+        "phpcs": "Check the plugin against the WordPress Coding Standards (phpcs.xml.dist).",
+        "phpcs:fix": "Fix what PHPCS can fix automatically.",
+        "phpstan": "Static analysis at the level in phpstan.neon.dist.",
+        "test": "Run the PHPUnit unit tests (phpunit.xml.dist).",
+        "check": "PHPCS, PHPStan and PHPUnit."
     },
     "config": {
         "platform": {
             "php": "8.3.0"
+        },
+        "sort-packages": true,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
         }
     }
 }

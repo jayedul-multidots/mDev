@@ -5,8 +5,15 @@
 	"version": "0.1.0",
 	"title": "Mdsm Company",
 	"category": "widgets",
-	"icon": "smiley",
-	"description": "Example block scaffolded with Create Block tool.",
+	"icon": "building",
+	"description": "Show a company's name, linked to its page, and its description.",
+	"keywords": [ "company", "stock" ],
+	"attributes": {
+		"companyId": {
+			"type": "integer",
+			"default": 0
+		}
+	},
 	"example": {},
 	"supports": {
 		"html": false
@@ -15,6 +22,5 @@
 	"editorScript": "file:./index.js",
 	"editorStyle": "file:./index.css",
 	"style": "file:./style-index.css",
-	"render": "file:./render.php",
-	"viewScript": "file:./view.js"
+	"render": "file:./render.php"
 }

@@ -1,9 +1,6 @@
 /**
- * The following styles get applied inside the editor only.
- *
- * Replace them with your own styles or remove the file completely.
+ * Editor-only styles for mdsm/mdsm-company.
  */
-
-.wp-block-mdsm-mdsm-company {
-	border: 1px dotted #f00;
+.wp-block-mdsm-mdsm-company .components-notice {
+	margin: 0 0 1em;
 }

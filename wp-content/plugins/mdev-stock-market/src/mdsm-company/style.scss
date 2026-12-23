@@ -1,12 +1,11 @@
 /**
- * The following styles get applied both on the front of your site
- * and in the editor.
- *
- * Replace them with your own styles or remove the file completely.
+ * Front-end and editor styles for mdsm/mdsm-company. Colours and fonts come
+ * from the theme.
  */
+.wp-block-mdsm-mdsm-company__name {
+	margin-block: 0 0.5em;
+}
 
-.wp-block-mdsm-mdsm-company {
-	background-color: #21759b;
-	color: #fff;
-	padding: 2px;
+.wp-block-mdsm-mdsm-company__description > :last-child {
+	margin-block-end: 0;
 }
